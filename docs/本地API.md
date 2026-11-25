@@ -147,6 +147,8 @@ await client.request('PATCH', '/graph', {
 
 `GET /effects/{id}`、效果器列表及推送包含 `wet` 和 `offline`。`wet` 为宿主干湿比 0–1，旧工程默认 1。`offline` 是工程保存的布尔值，旧工程默认 false，兼容字段 `available` 等于 `!offline`。
 
+效果器详情 `/effects/{id}` 与通道效果器列表 `/channels/{id}/effects` 都返回只读布尔值 `missing`。这两个资源的订阅会推送加载失败与恢复，首次订阅也会收到当前状态。`missing: true` 对应皮肤 API 的 `missingEffects[instance] === true`，包括插件缺失、被隔离、加载或初始化失败。手动离线时 `offline` 为 true，`missing` 为 false。
+
 用 `PATCH /effects/{id}` 提交 `wet`、`bypass` 或 `offline`，可一次提交多个字段。设置 `offline: true` 将选中的效果器离线并保留状态，设为 false 请求恢复。离线状态只作用于这个实例。停止音频时，修改离线状态只更新工程。干湿比调整使用宿主混合。通道 FX 总旁通仍控制整个通道的效果。
 
 ```js
