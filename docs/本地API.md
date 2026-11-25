@@ -54,7 +54,7 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | GET | `/plugins` | 可添加的已安装效果器目录 |
 | GET / PATCH | `/channels/{id}` | 读取通道；调整 `gain_db`、`mute`、`fx_bypass`、`channel_mode`、`phase`、`align_right` |
 | GET | `/channels/{id}/effects` | 效果器列表 |
-| GET / PATCH | `/effects/{id}` | 读取效果器；调整 `bypass`、`wet` |
+| GET / PATCH | `/effects/{id}` | 读取效果器；调整 `bypass`、`offline`、`wet` |
 | GET | `/effects/{id}/parameters` | 参数列表、元数据与当前值 |
 | GET / PATCH | `/effects/{id}/parameters/{parameterId}` | 读取参数；写入 `normalized` |
 | GET | `/meters` | 当前通道电平 |
@@ -145,11 +145,14 @@ await client.request('PATCH', '/graph', {
 
 原有 `gain_db`（-90 至 12）和 `mute` 仍可一同提交。停止音频时修改这些字段不会主动启动音频。声道模式改变会按原生规则停止并保存该通道的录音；改变格式后需明确重新开始录音。
 
-`GET /effects/{id}`、效果器列表及推送新增 `wet`，为宿主干湿比 0–1，旧工程默认 1。`PATCH /effects/{id}` 可提交 `wet`、`bypass` 或两者；只改宿主混合，不替换插件内部的干湿参数。通道 FX 总旁通期间单独取消效果器旁通，不会越过总开关启用效果。
+`GET /effects/{id}`、效果器列表及推送包含 `wet` 和 `offline`。`wet` 为宿主干湿比 0–1，旧工程默认 1。`offline` 是工程保存的布尔值，旧工程默认 false，兼容字段 `available` 等于 `!offline`。
+
+用 `PATCH /effects/{id}` 提交 `wet`、`bypass` 或 `offline`，可一次提交多个字段。设置 `offline: true` 将选中的效果器离线并保留状态，设为 false 请求恢复。离线状态只作用于这个实例。停止音频时，修改离线状态只更新工程。干湿比调整使用宿主混合。通道 FX 总旁通仍控制整个通道的效果。
 
 ```js
 await client.updateChannel(channel.id, { fx_bypass: true, phase: 180, align_right: true });
 await client.updateEffect(effect.id, { wet: 0.35 });
+await client.updateEffect(effect.id, { offline: true });
 await client.setSoloSafe(channel.id, true);
 ```
 

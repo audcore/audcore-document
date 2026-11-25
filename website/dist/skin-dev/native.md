@@ -26,6 +26,8 @@
 
 原生命令通过 `command` 发送，命令名称及参数语义可参考 [网页皮肤接口清单](https://audcore.utae.cn/skin-dev/web.md)，但 JSON 参数与网页函数签名并非 C ABI，需按宿主协议构造；原生菜单锚点使用屏幕物理坐标。不要假定所有网页便利方法均可直接用于原生。
 
+发送 `{"method":"effect.setOffline","params":{"id":1,"instance":42,"offline":true}}` 可将单个效果器离线。参数可附带 `expectedEffect`。恢复时传入 `false`，从订阅读取 `rack[].offline`。
+
 ## 皮肤数据存储
 
 从声核 v0.0.4110 起，原生皮肤通过 `host.command` 使用与网页相同的两个存储区：`document.storage` 跟随当前工程，`local.storage` 保存在本机并跨工程共用。宿主按皮肤 ID 自动隔离；每个存储区提供 `get`、`set`、`remove`、`keys`、`clear`，无需传入皮肤 ID。保存时机、限制及返回值见 [网页皮肤存储说明](https://audcore.utae.cn/skin-dev/web.md#皮肤数据存储)。

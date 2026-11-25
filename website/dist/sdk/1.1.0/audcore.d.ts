@@ -1,6 +1,6 @@
 export declare const SDK_VERSION: '1.1.0';
 export interface Channel { id:string; index:number; name:string; gain_db:number; mute:boolean; color:string|null; display_name:string; visual_index:number; align_right:boolean; fx_bypass:boolean; channel_mode:0|1|2; phase:number; inputs:number[]; virtual_input?:string|null; sends:unknown[] }
-export interface Effect { id:string; name:string|null; bypass:boolean; wet:number; available:boolean }
+export interface Effect { id:string; name:string|null; bypass:boolean; wet:number; available:boolean; offline?:boolean }
 export interface ChannelUpdate { gain_db?:number; mute?:boolean; fx_bypass?:boolean; channel_mode?:0|1|2; phase?:number; align_right?:boolean }
 export interface SoloState { selected:number[]; safe:number[]; excluded:number[] }
 export interface RecordingSettings { directory:string; format:string }
@@ -22,7 +22,7 @@ export declare class AudcoreClient {
   getStatus():Promise<{running:boolean;sample_rate:number;buffer_frames:number;latency_ms:number;xruns:number}>;
   getChannels():Promise<Channel[]>;getChannel(id:string):Promise<Channel>;
   updateChannel(id:string,body:ChannelUpdate):Promise<Channel>;
-  getEffects(channelId:string):Promise<Effect[]>;updateEffect(id:string,body:{bypass?:boolean;wet?:number}):Promise<Effect>;
+  getEffects(channelId:string):Promise<Effect[]>;updateEffect(id:string,body:{bypass?:boolean;offline?:boolean;wet?:number}):Promise<Effect>;
   getSolo():Promise<SoloState>; setSolo(channel:string,on:boolean):Promise<SoloState>;
   setSoloSafe(channel:string,safe:boolean):Promise<SoloState>; clearSolo():Promise<SoloState>;
   getRecording():Promise<RecordingSnapshot>; getRecordingSettings():Promise<RecordingSettings>;

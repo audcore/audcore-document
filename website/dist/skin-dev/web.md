@@ -137,6 +137,7 @@ const showMeters = await local.get("showMeters");
 | `effect.moveSlot(id, instance, index, expectedEffect, expectedTarget)` | 按链接插槽移动效果器 |
 | `effect.copyTo(id, instance, target, index, expectedEffect, expectedChannel, expectedRack)` | 复制效果器到目标通道 |
 | `effect.setBypass(id, instance, bypass, expectedEffect)` | 设置效果器旁通 |
+| `effect.setOffline(id, instance, offline, expectedEffect)` | 设置单个效果器的离线状态，订阅读取 `rack[].offline` |
 | `effect.setWet(id, instance, wet, expectedEffect)` | 设置干湿比例 |
 | `effect.setPrimary(id, instance, parameter, normalized, expectedEffect)` | 设置主要参数的归一化值 |
 | `effect.resetPrimary(id, instance, parameter, expectedEffect)` | 重置主要参数 |
