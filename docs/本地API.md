@@ -53,6 +53,7 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | GET / PATCH | `/graph` | 完整音频图及带版本检查的批量结构编辑 |
 | GET | `/plugins` | 可添加的已安装效果器目录 |
 | GET / PATCH | `/channels/{id}` | 读取通道；调整 `gain_db`、`mute`、`fx_bypass`、`channel_mode`、`phase`、`align_right` |
+| PATCH | `/channels/{id}/sends/{index}/move` | 将一条发送向上或向下移动一位 |
 | GET | `/channels/{id}/effects` | 效果器列表 |
 | GET / PATCH | `/effects/{id}` | 读取效果器；调整 `bypass`、`offline`、`wet` |
 | GET | `/effects/{id}/parameters` | 参数列表、元数据与当前值 |
@@ -92,6 +93,18 @@ await client.disconnect();
 官网提供跨来源加载固定版本 SDK 的响应头。SDK 使用本机 WS 地址，浏览器若询问本地网络权限，需要用户允许。第三方网页的 CSP 也须允许连接 `ws://127.0.0.1:对应端口`。此接口面向本机工具，手机和其他电脑的远程控制另用局域网控制入口。
 
 ## 节点图、视觉顺序与输入输出（本次更新新增）
+
+使用 `PATCH /channels/{id}/sends/{index}/move` 上移或下移一条发送。路径使用通道资源 ID 和图快照中从 0 开始的发送下标。请求传入该快照的 `revision` 及方向 `up` 或 `down`，成功后返回更新后的图快照。
+
+```js
+const current = await client.request('GET', '/graph');
+await client.request('PATCH', `/channels/${channelId}/sends/${sendIndex}/move`, {
+  revision: current.revision,
+  direction: 'up'
+});
+```
+
+第一条向上或最后一条向下返回 409 / `send_move_unavailable`。单条发送两个方向均不可移动。通道或发送不存在时返回 404，图已变更时返回 409 / `graph_conflict`。移动保留发送设置，支持撤销，并通过现有图和通道订阅发送更新。
 
 `GET /graph` 返回 `revision`、图状态单调递增的 `sequence`、`visual_order`、`inputs`、`outputs` 和 `graph`。`revision` 是并发编辑凭据，必须原样用于下一次结构编辑，不能自行生成。图内通道、效果器和发送使用宿主原生标识；通道资源的 `id` 对应 `chain_uuid`（缺失时为内部 ID 字符串），不能与原生 `chain.id` 混用。
 
