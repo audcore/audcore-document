@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>实时字幕 API 文档 · 声核 Audcore</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script type="module" src="./help.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="声核首页"><img src="/assets/logo.svg" width="60" height="60" alt=""><span class="brand-name"><strong>声核</strong><span>Audcore</span></span></a>
+    <nav aria-label="主导航"><a href="/effects/">效果器</a><a href="/guide/">指北</a></nav>
+  </header>
+  <main id="main">
+    <section class="page-header wrap">
+      <h1>实时字幕 API 文档</h1>
+      <p>连接 SenseVoice 识别服务，接收实时字幕和切换识别语言。</p>
+    </section>
+    <div class="wrap page-content reading">
+      <section aria-labelledby="endpoint-title">
+        <h2 id="endpoint-title">当前连接</h2>
+        <ul>
+          <li>识别 WebSocket 地址 <code id="api-address">ws://127.0.0.1:23456/</code></li>
+          <li>识别服务端口 <code id="api-port">23456</code></li>
+          <li>透明网页源本机端口 <code id="source-port">44126</code></li>
+        </ul>
+      </section>
+      <section aria-labelledby="messages-title">
+        <h2 id="messages-title">WebSocket 消息</h2>
+        <p>SenseVoice CPU 独立服务在 <code>speech</code> 频道推送识别结果。<code>final: false</code> 表示临时字幕，<code>final: true</code> 表示已结束的语句。</p>
+        <pre><code>{"cmd":"BROADCAST","channel":"speech","data":{"text":"你好","lang":"zh","final":false}}</code></pre>
+        <p>启动识别服务时加上 <code>--standalone --live-language</code>，本机原生客户端即可发送 <code>SET_LANGUAGE</code>。服务应用设置后回复 <code>LANGUAGE</code>。</p>
+        <pre><code>{"cmd":"SET_LANGUAGE","lang":"ja"}
+{"cmd":"LANGUAGE","lang":"ja"}</code></pre>
+        <p>可用语言为 <code>auto</code> 自动、<code>zh</code> 中文、<code>ja</code> 日语、<code>yue</code> 粤语、<code>en</code> 英语、<code>ko</code> 韩语。</p>
+      </section>
+      <section aria-labelledby="obs-title">
+        <h2 id="obs-title">在 OBS 中使用</h2>
+        <p>在原生字幕面板点击「复制网页源地址」，粘贴到同一台电脑的 OBS 浏览器源。这个 HTTPS 地址打开透明字幕画布，字幕帧通过本机传输。保持原生预览运行，复制时保留完整地址，包括 <code>#token=…</code>。</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
