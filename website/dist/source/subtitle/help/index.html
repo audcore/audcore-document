@@ -17,24 +17,35 @@
   <main id="main">
     <section class="page-header wrap">
       <h1>实时字幕 API 文档</h1>
-      <p>连接 SenseVoice 识别服务，接收实时字幕和切换识别语言。</p>
+      <p>连接本机识别服务，接收实时字幕和切换优先语言。</p>
     </section>
     <div class="wrap page-content reading">
       <section aria-labelledby="endpoint-title">
         <h2 id="endpoint-title">当前连接</h2>
         <ul>
-          <li>识别 WebSocket 地址 <code id="api-address">ws://127.0.0.1:23456/</code></li>
-          <li>识别服务端口 <code id="api-port">23456</code></li>
-          <li>透明网页源本机端口 <code id="source-port">44126</code></li>
+          <li>识别 WebSocket 地址 <code id="api-address">ws://127.0.0.1:45261/v1/captions</code></li>
+          <li>识别服务端口 <code id="api-port">45261</code></li>
+          <li>透明网页源本机端口 <code id="source-port">45262</code></li>
         </ul>
       </section>
       <section aria-labelledby="messages-title">
         <h2 id="messages-title">WebSocket 消息</h2>
-        <p>SenseVoice CPU 独立服务在 <code>speech</code> 频道推送识别结果。<code>final: false</code> 表示临时字幕，<code>final: true</code> 表示已结束的语句。</p>
-        <pre><code>{"cmd":"BROADCAST","channel":"speech","data":{"text":"你好","lang":"zh","final":false}}</code></pre>
-        <p>启动识别服务时加上 <code>--standalone --live-language</code>，本机原生客户端即可发送 <code>SET_LANGUAGE</code>。服务应用设置后回复 <code>LANGUAGE</code>。</p>
-        <pre><code>{"cmd":"SET_LANGUAGE","lang":"ja"}
+        <p>识别服务默认在 <code>speech</code> 频道推送结果。<code>final: false</code> 表示临时字幕，<code>final: true</code> 表示已结束的语句。</p>
+        <div id="api-v1">
+          <pre><code>{"type":"caption","channel":"speech","data":{"text":"你好","lang":"zh","final":false}}</code></pre>
+          <p>以 <code>--live-language</code> 启动识别服务后，本机客户端可以发送 <code>set_language</code>。服务应用设置后回复 <code>language</code>。</p>
+          <pre><code>{"type":"set_language","lang":"ja"}
+{"type":"language","lang":"ja"}</code></pre>
+          <p>独立版可以查询和切换输入设备。<code>get_inputs</code> 返回设备 ID。在 <code>set_input</code> 中传入设备 ID，<code>default</code> 表示系统默认设备。</p>
+          <pre><code>{"type":"get_inputs"}
+{"type":"set_input","id":"default"}</code></pre>
+        </div>
+        <div id="api-legacy" hidden>
+          <pre><code>{"cmd":"BROADCAST","channel":"speech","data":{"text":"你好","lang":"zh","final":false}}</code></pre>
+          <p>早期 SenseVoice 独立服务使用 <code>--standalone --live-language</code>。客户端发送 <code>SET_LANGUAGE</code>，服务应用设置后回复 <code>LANGUAGE</code>。</p>
+          <pre><code>{"cmd":"SET_LANGUAGE","lang":"ja"}
 {"cmd":"LANGUAGE","lang":"ja"}</code></pre>
+        </div>
         <p>可用语言为 <code>auto</code> 自动、<code>zh</code> 中文、<code>ja</code> 日语、<code>yue</code> 粤语、<code>en</code> 英语、<code>ko</code> 韩语。</p>
       </section>
       <section aria-labelledby="obs-title">
