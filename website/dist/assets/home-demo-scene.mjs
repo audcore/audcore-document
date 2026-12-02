@@ -94,7 +94,7 @@ export function frame(state,time=0) {
     }
   }
   if(state.phase==='menu'||state.phase==='preset-menu') {
-    // Project actions use the compact menu. Settings open in a separate window.
+    // Project actions use the compact menu.
     const menuWidth=124, rowHeight=28.1875;
     const presetsOpen=state.phase==='preset-menu';
     const rows=[
@@ -128,7 +128,6 @@ export function frame(state,time=0) {
   paintLogo();
   if(state.height>241) {icon('plus',9,47,22,p.text_sidebar);icon('play',9,83,22,p.text_sidebar);}
   if(state.height>360) ['48k','128','ASIO'].forEach((v,i)=>text(v,0,120+i*16,40,16,9,p.text_format));
-  icon('settings',9,state.height-65,22,p.text_sidebar);
   icon('hide',9,state.height-29,22,p.text_sidebar);
   hit('project',-1,0,0,40,40);
   if(state.phase==='empty') {
