@@ -1,4 +1,4 @@
 {
-  "payload": "{\"version\":\"v0.0.4432\",\"url\":\"https://audcore.utae.cn/releases/v0.0.4432/audcore-setup-v0.0.4432.exe\",\"size\":6560950,\"sha256\":\"24a7be62bd4caf603303438cd898b265d5959be02eaaefb4616dfce14ed3f06d\",\"notes\":\"修复横向滚动后拉宽调音台时，左侧通道仍被遮挡或右侧出现空白的问题。\",\"portable\":{\"url\":\"https://audcore.utae.cn/releases/v0.0.4432/audcore-portable.exe\",\"size\":13865984,\"sha256\":\"732bf850e8c72e199984f6bf86c3239fcbac3a8967cf5abbae45fca2a4b58cca\"}}",
-  "signature": "7SJrMWU4bAPj5i/Un7SXNe/YCshVrJqG37lUN/U4ashR2KxxZ/d+muUYnInZ5pWJrr7BPEFg2jm3ChdcgiTkBA=="
+  "payload": "{\"version\":\"v0.0.4445\",\"url\":\"https://audcore.utae.cn/releases/v0.0.4445/audcore-setup-v0.0.4445.exe\",\"size\":6577030,\"sha256\":\"3bbf0b204b6b79a58d1d0ddda549d4efd402cad15dc088a18f97161279b97f60\",\"notes\":\"使用三栏浏览效果器，默认按品牌查找，也可以按用途筛选。一个 VST3 可以归入多个用途，右侧列表随窗口宽度自动分列。；修复打开或切换预设时，RX 10 和 RX 12 Voice De-noise 偶尔无法加载或打开界面的问题。；修复部分应用发出的 Aud-IO 音源无法被声核发现或接收声音的问题。；右键点击发送时，在路由菜单左侧直接展开「发送位置」。；在通道菜单中高亮当前选中的录音时机。；修复冒零提示遮挡通道推杆的问题，提示出现时仍可拖动推杆。；将通道条上的鼠标中键和侧键缩写为 MMB、X1、X2，方便在窄通道中辨认。\",\"portable\":{\"url\":\"https://audcore.utae.cn/releases/v0.0.4445/audcore-portable.exe\",\"size\":13914624,\"sha256\":\"a43f3fff19850f990c435786134b04a727dd36964542fa17cdbb1c692d5acbe9\"}}",
+  "signature": "Qz8PGY15qlMkawA2EeHUOIc4zx6YBVGHqC0eu2ZadbaeBcSMt3l7DFDWlf7BhTRCG4/8Y1IEf59jTRq5e4YVBA=="
 }
