@@ -75,6 +75,12 @@
 .jing-wave { width:100%; height:70px; margin-top:20px; }
 .jing-wave path { stroke:#75cfb5; fill:none; stroke-width:2; }
 .download-details { padding-top:64px; }
+.download-sponsor { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:24px; padding:clamp(16px,4vw,28px); background:var(--surface); border-radius:var(--radius); }
+.download-sponsor h3, .download-sponsor p { margin:0; }
+.download-sponsor h3 { font-size:clamp(18px,3vw,22px); }
+.download-sponsor p { color:var(--muted); font-size:14px; line-height:1.5; block-size:3em; overflow:auto; }
+.download-sponsor .pill { flex:none; white-space:nowrap; }
+.download-sponsor .pill[aria-disabled="true"] { opacity:.5; cursor:wait; }
 .download-details .feature-story { padding-block:54px; }
 .download-details .feature-story>.wrap { width:100%; }
 .download-details .story-copy h2 { font-size:clamp(30px,4vw,44px); }
