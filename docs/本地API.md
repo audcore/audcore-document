@@ -166,6 +166,20 @@ await client.request('PATCH', '/graph', {
 
 效果器详情 `/effects/{id}` 与通道效果器列表 `/channels/{id}/effects` 都返回只读布尔值 `missing`。这两个资源的订阅会推送加载失败与恢复，首次订阅也会收到当前状态。`missing: true` 对应皮肤 API 的 `missingEffects[instance] === true`，包括插件缺失、被隔离、加载或初始化失败。手动离线时 `offline` 为 true，`missing` 为 false。
 
+新版在这两个资源和订阅中增加只读字段 `missing_reason`。例如，旧工程的效果器设置恢复失败时，实例返回 `{"offline":false,"missing":true,"missing_reason":"restore_state"}`。恢复成功或手动离线时该字段为 `null`。连接旧版时字段可能不存在，请保留对 `missing` 的判断。
+
+| missing_reason | 含义 |
+| --- | --- |
+| `not_found` | 找不到匹配的插件文件或类别 |
+| `quarantined` | 插件已隔离 |
+| `load_plugin` | 加载插件或创建实例失败 |
+| `prepare_plugin` | 初始化或适配音频格式失败 |
+| `restore_state` | 恢复已保存的设置失败 |
+| `wake_plugin` | 唤醒效果器失败 |
+| `version_mismatch` | 虚拟设备插件版本不匹配 |
+| `bind_device` | 绑定虚拟设备端点失败 |
+| `migration` | 迁移旧效果器失败 |
+
 用 `PATCH /effects/{id}` 提交 `wet`、`bypass` 或 `offline`，可一次提交多个字段。设置 `offline: true` 将选中的效果器离线并保留状态，设为 false 请求恢复。离线状态只作用于这个实例。停止音频时，修改离线状态只更新工程。干湿比调整使用宿主混合。通道 FX 总旁通仍控制整个通道的效果。
 
 ```js
