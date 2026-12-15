@@ -3,7 +3,8 @@
 // by the consumer before the producer may reuse any unread storage.
 export const READ=0, WRITE=1, RATE=2, RESET=3, PLAYING=4, LEVEL=5;
 export const CAPACITY=1<<19, HEADER=32;
-export const DEFAULT_BUFFER_SECONDS=.120, MAX_BUFFER_SECONDS=.500, BUFFER_STEP_SECONDS=.060;
+export const DEFAULT_BUFFER_SECONDS=.200, MAX_BUFFER_SECONDS=.500, BUFFER_STEP_SECONDS=.060;
+const MAX_GAP_SECONDS=.040;
 export function createBuffer(){return new SharedArrayBuffer(HEADER+CAPACITY*8);}
 export class PcmWriter {
   constructor(shared){this.control=new Int32Array(shared,0,HEADER/4);this.samples=new Float32Array(shared,HEADER);this.capacity=this.samples.length/2;this.next=null;}
@@ -12,19 +13,37 @@ export class PcmWriter {
     if(!(packet instanceof ArrayBuffer)||packet.byteLength<24)return false;
     const view=new DataView(packet),rate=view.getUint32(4,true),frames=view.getUint32(16,true);
     if(view.getUint32(0,true)!==0x31574341||rate<8000||rate>768000||frames>Math.ceil(rate/50)||packet.byteLength!==24+frames*8)return false;
-    const start=view.getBigUint64(8,true),gap=this.next!==null&&start!==this.next;
+    const start=view.getBigUint64(8,true),gap=this.next===null?0n:start-this.next;
     this.next=start+BigInt(frames);
-    if(Atomics.load(this.control,RATE)!==rate||view.getUint32(20,true)||gap){
+    if(Atomics.load(this.control,RATE)!==rate||view.getUint32(20,true)||gap<0n||gap>BigInt(Math.floor(rate*MAX_GAP_SECONDS))){
       Atomics.store(this.control,RATE,rate);Atomics.store(this.control,RESET,1);return true;
     }
     if(Atomics.load(this.control,RESET))return true;
     const read=Atomics.load(this.control,READ)>>>0,write=Atomics.load(this.control,WRITE)>>>0;
-    if(((write-read)>>>0)+frames>=this.capacity){Atomics.store(this.control,RESET,1);return true;}
-    for(let i=0;i<frames;i++)for(let ch=0;ch<2;ch++){
-      const value=view.getFloat32(24+i*8+ch*4,true);
-      this.samples[((write+i)%this.capacity)*2+ch]=Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0;
+    const missing=Number(gap),queued=(write-read)>>>0;
+    if(queued+missing+frames>=this.capacity){Atomics.store(this.control,RESET,1);return true;}
+    // Keep queued audio playable across a small gap, with quiet samples replacing
+    // just the missing frames. Smooth both edges at the source sample rate.
+    const fadeFrames=Math.max(1,Math.ceil(rate*.0015));
+    if(missing){
+      const previous=((write-1)>>>0)%this.capacity*2;
+      const left=queued?this.samples[previous]:0,right=queued?this.samples[previous+1]:0;
+      for(let i=0;i<missing;i++){
+        const index=((write+i)>>>0)%this.capacity*2;
+        const gain=Math.max(0,1-(i+1)/Math.min(missing,fadeFrames));
+        this.samples[index]=left*gain;
+        this.samples[index+1]=right*gain;
+      }
     }
-    Atomics.store(this.control,WRITE,(write+frames)|0);return true;
+    for(let i=0;i<frames;i++){
+      const index=(((write+missing+i)>>>0)%this.capacity)*2;
+      const gain=missing?Math.min(1,(i+1)/fadeFrames):1;
+      for(let ch=0;ch<2;ch++){
+        const value=view.getFloat32(24+i*8+ch*4,true);
+        this.samples[index+ch]=Number.isFinite(value)?Math.max(-1,Math.min(1,value))*gain:0;
+      }
+    }
+    Atomics.store(this.control,WRITE,(write+missing+frames)|0);return true;
   }
 }
 export class PcmReader {
@@ -45,7 +64,7 @@ export class PcmReader {
       read=(write-Math.ceil(target+needed))>>>0;queued=(write-read)>>>0;
       this.primed=true;this.fade=0;this.fraction=0;
     }
-    // Bound stale playback after a stalled consumer; keep at least 120ms jitter margin.
+    // Bound stale playback after a stalled consumer while keeping the jitter margin.
     if(queued>target+rate*Math.max(DEFAULT_BUFFER_SECONDS,this.bufferSeconds)){
       read=(write-Math.ceil(target+needed))>>>0;queued=(write-read)>>>0;this.fraction=0;this.fade=0;
     }
