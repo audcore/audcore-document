@@ -14,13 +14,26 @@
 
 首次申请返回 202，用户在声核客户端允许后，收到 `authorized` 事件与应用凭证。以后在 `body.token` 中提交该凭证，验证成功返回 200。等待允许期间不能读取或控制。网页凭证绑定实际 Origin；应用名称只用于展示。拒绝、撤销或关闭 API 后停止访问。
 
+## 声向
+
+`GET /channels/{id}` 返回当前角度和转速。订阅推送参数变化，旋转时不逐帧推送。用 `PATCH /channels/{id}` 同时写入两个字段可从指定角度开始旋转。只写转速会保持当前方向。单声道发送到单声道时忽略声向。
+
+```js
+const current = await client.getPan(id);
+await client.setPan(id, 45);
+await client.setPanRotation(id, -4);
+await client.setPanRotation(id, 0); // 停在当前位置
+await client.setPan(id, 0); // 停转并归正
+await client.updateChannel(id, { pan: 45, pan_rotation: 8 });
+```
+
 ## 固定版本 SDK
 
-SDK 独立版本为 **1.1.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
+SDK 独立版本为 **1.2.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
 
 ```js
 import { AudcoreClient } from
-  'https://audcore.utae.cn/sdk/1.1.0/audcore.mjs';
+  'https://audcore.utae.cn/sdk/1.2.0/audcore.mjs';
 
 const client = new AudcoreClient({ appName: '我的控制面板' });
 client.on('authorization-pending', () => {
@@ -52,7 +65,7 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | GET | `/channels` | 用户通道列表，含视觉位置、对齐分组、输入及发送 |
 | GET / PATCH | `/graph` | 完整音频图及带版本检查的批量结构编辑 |
 | GET | `/plugins` | 可添加的已安装效果器目录 |
-| GET / PATCH | `/channels/{id}` | 读取通道；调整 `gain_db`、`mute`、`fx_bypass`、`channel_mode`、`phase`、`align_right` |
+| GET / PATCH | `/channels/{id}` | 读取通道；调整 `gain_db`、`mute`、`fx_bypass`、`channel_mode`、`pan`、`pan_rotation`、`phase`、`align_right` |
 | PATCH | `/channels/{id}/sends/{index}/move` | 将一条发送向上或向下移动一位 |
 | GET | `/channels/{id}/effects` | 效果器列表 |
 | GET / PATCH | `/effects/{id}` | 读取效果器；调整 `bypass`、`offline`、`wet` |
@@ -157,6 +170,8 @@ await client.request('PATCH', '/graph', {
 | --- | --- |
 | `fx_bypass` | 布尔值；true 旁通整个通道 FX，保留每个效果器自己的旁通状态和延迟对齐；托管跳线不受影响 |
 | `channel_mode` | 整数 0=立体声、1=左单声道、2=右单声道；运行中互切单/双声道会重新适配效果器，失败尝试恢复原配置 |
+| `pan` | 当前声向，−180 至 180 度。单独设置角度会停止旋转，设为 0 即归正 |
+| `pan_rotation` | 旋转周期，整数秒，可选 ±1、±2、±4、±8、±16。负数反向，0 保持当前角度。跟随全局播放和暂停 |
 | `phase` | -180 至 180 的有限数值，单位为度 |
 | `align_right` | 布尔值；设置右侧常驻，响应与推送同步更新 visual_index、visual_order |
 

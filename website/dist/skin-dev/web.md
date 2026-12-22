@@ -114,6 +114,9 @@ const showMeters = await local.get("showMeters");
 | `channel.setSoloSafe(id, safe, expectedChannel)` | 独奏保护 |
 | `channel.setGain(id, db, expectedChannel)` | 设置音量 |
 | `channel.setRecording(id, recording, expectedChannel)` | 设置录音 |
+| `channel.getPan(id, expectedChannel)` | 读取当前声向 `{pan, pan_rotation}`。旋转期间快照和增量中的 `pan` 是播放零点的基准角度，未设置时按 0 处理 |
+| `channel.setPan(id, degrees, expectedChannel)` | 设置 −180 至 180 度的固定声向，同时停转。传 0 归正 |
+| `channel.setPanRotation(id, seconds, expectedChannel)` | 保持当前角度切换转速。可选 ±1、±2、±4、±8、±16 秒，负数反向，0 停在当前位置。跟随全局播放和暂停 |
 | `channel.setPhase(id, degrees, expectedChannel)` | 设置相位 |
 | `channel.setFxBypass(id, bypass, expectedChannel)` | 旁通通道效果链 |
 | `channel.setInput(id, index, expectedChannel)` | 设置输入 |

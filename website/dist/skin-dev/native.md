@@ -28,6 +28,13 @@
 
 发送 `{"method":"effect.setOffline","params":{"id":1,"instance":42,"offline":true}}` 可将单个效果器离线。参数可附带 `expectedEffect`。恢复时传入 `false`，从订阅读取 `rack[].offline`。
 
+### 声向
+
+使用标准请求 `channel.getPan`、`channel.setPan` 和 `channel.setPanRotation`。参数包含数值通道 `id`，可附带 `expectedChannel` 校验身份。读取返回当前角度 `pan` 和转速 `pan_rotation`。订阅中的 `pan` 为播放零点的基准角度，空值按 0 处理。旋转跟随全局播放和暂停，不逐帧推送。
+
+- `channel.setPan` 传 `degrees`（−180 至 180），固定方向并停转。0 为归正。
+- `channel.setPanRotation` 传 `seconds`（±1、±2、±4、±8、±16 秒），负数反向，0 停在当前位置。
+
 ## 皮肤数据存储
 
 从声核 v0.0.4110 起，原生皮肤通过 `host.command` 使用与网页相同的两个存储区：`document.storage` 跟随当前工程，`local.storage` 保存在本机并跨工程共用。宿主按皮肤 ID 自动隔离；每个存储区提供 `get`、`set`、`remove`、`keys`、`clear`，无需传入皮肤 ID。保存时机、限制及返回值见 [网页皮肤存储说明](https://audcore.utae.cn/skin-dev/web.md#皮肤数据存储)。

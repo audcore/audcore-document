@@ -24,6 +24,9 @@
 /sdk/1.1.0/audcore.d.ts
   Content-Type: text/plain; charset=utf-8
 
+/sdk/1.2.0/audcore.d.ts
+  Content-Type: text/plain; charset=utf-8
+
 /source/*
   Cache-Control: no-store
   Cross-Origin-Opener-Policy: same-origin
