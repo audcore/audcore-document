@@ -30,7 +30,7 @@
 
 ### 声向
 
-使用标准请求 `channel.getPan`、`channel.setPan` 和 `channel.setPanRotation`。参数包含数值通道 `id`，可附带 `expectedChannel` 校验身份。读取返回当前角度 `pan` 和转速 `pan_rotation`。订阅中的 `pan` 为播放零点的基准角度，空值按 0 处理。旋转跟随全局播放和暂停，不逐帧推送。
+从声核 v0.0.4506 起，使用标准请求 `channel.getPan`、`channel.setPan` 和 `channel.setPanRotation`。参数包含数值通道 `id`，可附带 `expectedChannel` 校验身份。读取返回当前角度 `pan` 和转速 `pan_rotation`。订阅中的 `pan` 为播放零点的基准角度，空值按 0 处理。旋转跟随全局播放和暂停，不逐帧推送。
 
 - `channel.setPan` 传 `degrees`（−180 至 180），固定方向并停转。0 为归正。
 - `channel.setPanRotation` 传 `seconds`（±1、±2、±4、±8、±16 秒），负数反向，0 停在当前位置。

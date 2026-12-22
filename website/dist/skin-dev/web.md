@@ -130,6 +130,22 @@ const showMeters = await local.get("showMeters");
 | `channel.setSendEnabled(id, index, enabled, expected)` | 启用或停用发送 |
 | `channel.setSendTap(id, index, tap, expected)` | 设置发送取点 |
 
+### 声向示例
+
+从声核 v0.0.4506 起，订阅状态后使用通道的数值 ID 和身份信息。下例从当前方向开始反向旋转，每 4 秒一圈。暂停时保持方向，继续播放时恢复旋转。
+
+```js
+async function reversePan(channel) {
+  const { id, chain_uuid = null, source_uuid = null } = channel;
+  const expected = { chain_uuid, source_uuid };
+  const api = window.audcore.channel;
+  await api.setPanRotation(id, -4, expected);
+  return api.getPan(id, expected);
+}
+```
+
+将转速改为 0 可停在当前位置。要停转并归正，调用 `api.setPan(id, 0, expected)`。使用状态订阅接收设置变化，旋转时宿主不会逐帧推送角度。
+
 ### 效果器和文件拖放
 
 | 方法 | 用途 |
