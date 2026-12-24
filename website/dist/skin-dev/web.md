@@ -45,7 +45,7 @@ const stop = await window.audcore.state.subscribe(event => {
 
 | 方法 | 用途 / 返回 |
 | --- | --- |
-| `state.subscribe(listener)` | 订阅权威状态，返回 Promise，兑现为取消订阅函数；当前仅允许一个状态订阅 |
+| `state.subscribe(listener, options = {})` | 订阅权威状态，返回 Promise，兑现为取消订阅函数；当前仅允许一个状态订阅。`options.effectParameters` 为 `true` 时启用效果器参数推送 |
 | `state.resync()` | 发现修订缺口时请求当前快照 |
 | `notifications.subscribe(listener)` | 监听提示，同步返回取消订阅函数；包括 `error`、`info`、`recording_saved`、`recording_expired` |
 | `meters.subscribe(listener, options = {})` | 订阅可丢弃的电平帧；`options.loudness` 可请求响度，仅允许一个电平订阅；返回取消订阅函数 |
@@ -158,13 +158,39 @@ async function reversePan(channel) {
 | `effect.setBypass(id, instance, bypass, expectedEffect)` | 设置效果器旁通 |
 | `effect.setOffline(id, instance, offline, expectedEffect)` | 设置单个效果器的离线状态，订阅读取 `rack[].offline` |
 | `effect.setWet(id, instance, wet, expectedEffect)` | 设置干湿比例 |
+| `effect.onParameters(listener)` | 监听效果器参数推送，同步返回取消订阅函数；需在 `state.subscribe` 中传入 `{ effectParameters: true }` |
 | `effect.setPrimary(id, instance, parameter, normalized, expectedEffect)` | 设置主要参数的归一化值 |
+| `effect.setParameter(id, instance, parameter, normalized, expectedEffect)` | 按参数 ID 写入 0 到 1 的归一化值，支持隐藏通道；支持撤销和重做 |
 | `effect.resetPrimary(id, instance, parameter, expectedEffect)` | 重置主要参数 |
 | `effect.remove(id, instance, expectedEffect)` | 移除效果器 |
 | `effect.insertDroppedFile(file, channel, index, expectedChannel, expectedRack)` | 将真实拖入的文件交宿主处理并插入效果链 |
 | `audio.dropFile(file, channel, expectedChannel)` | 将真实拖入的音频文件交宿主处理 |
 
 网页拖放使用宿主提供的真实文件对象，不接受网页伪造的本机路径。文件类型、目标和身份由宿主校验。
+
+### 效果器参数
+
+从声核 v0.0.4499 起，在 `state.subscribe(listener, { effectParameters: true })` 中启用参数订阅，通过 `effect.onParameters(listener)` 接收各已加载效果器的参数列表及其 `expectedEffect`。每条推送项包含 `channel`、`instance`、`expectedEffect` 和 `parameters`（每项含 `id`、`title`、`shortTitle`、`units`、`normalized`、`plain`、`display`、`names`、`writable`、`defaultNormalized`、`stepCount`）。
+
+```js
+const stopParams = window.audcore.effect.onParameters(async updates => {
+  for (const item of updates) {
+    const param = item.parameters?.find(p => p.writable);
+    if (param) {
+      await window.audcore.effect.setParameter(
+        item.channel,
+        item.instance,
+        param.id,
+        0.5,
+        item.expectedEffect
+      );
+    }
+  }
+});
+const stopState = await window.audcore.state.subscribe(onState, { effectParameters: true });
+```
+
+调用 `effect.setParameter` 写入时，回执中的 `normalized` 是宿主当前读到的值，`queued_normalized` 表示已经接受、等待效果器确认的值。参数变化以宿主推送为准，皮肤、效果器窗口与本地 WebSocket API 均同步接收同一控制器的更新。
 
 ### 宿主菜单
 

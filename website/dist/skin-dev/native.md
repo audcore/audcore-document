@@ -35,6 +35,14 @@
 - `channel.setPan` 传 `degrees`（−180 至 180），固定方向并停转。0 为归正。
 - `channel.setPanRotation` 传 `seconds`（±1、±2、±4、±8、±16 秒），负数反向，0 停在当前位置。
 
+### 效果器参数
+
+从声核 v0.0.4499 起，原生皮肤可按需订阅并调节已加载效果器的参数（支持隐藏通道，可撤销和重做）：
+
+- 发送 `{"method":"effect.setParameterSubscription","params":{"enabled":true}}` 启用参数订阅，传 `false` 停止。
+- 参数推送在原生事件的 JSON 负载中以 `type: "effectParameters"` 标识，`updates` 数组与网页皮肤一致，每项包含 `channel`、`instance`、`expectedEffect` 和 `parameters`（含 `id`、`title`、`shortTitle`、`units`、`normalized`、`plain`、`display`、`names`、`writable`、`defaultNormalized`、`stepCount`）。
+- 发送 `{"method":"effect.setParameter","params":{"id":1,"instance":42,"parameter":0,"normalized":0.5,"expectedEffect":{...}}}` 按参数 ID 写入 0 到 1 的归一化值。响应中的 `normalized` 为宿主当前读到的值，`queued_normalized` 表示已接受、等待效果器确认的值。参数变化以宿主推送为准，与效果器窗口及本地 WebSocket API 同步。
+
 ## 皮肤数据存储
 
 从声核 v0.0.4110 起，原生皮肤通过 `host.command` 使用与网页相同的两个存储区：`document.storage` 跟随当前工程，`local.storage` 保存在本机并跨工程共用。宿主按皮肤 ID 自动隔离；每个存储区提供 `get`、`set`、`remove`、`keys`、`clear`，无需传入皮肤 ID。保存时机、限制及返回值见 [网页皮肤存储说明](https://audcore.utae.cn/skin-dev/web.md#皮肤数据存储)。
