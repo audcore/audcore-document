@@ -20,9 +20,11 @@ typedef struct { uint32_t size, major, minor; } audcore_skin_header;
 
 /* Version 0 is an experimental contract and must not be treated as stable. */
 #define AUDCORE_SKIN_ABI_MAJOR 0u
-#define AUDCORE_SKIN_ABI_MINOR 2u
+#define AUDCORE_SKIN_ABI_MINOR 3u
 #define AUDCORE_SKIN_THEME_DARK 1u
 #define AUDCORE_SKIN_THEME_LIGHT 2u
+#define AUDCORE_SKIN_CAP_CUSTOM_CHANNEL_LINK 1u
+#define AUDCORE_SKIN_CAP_CUSTOM_RECORDING_LINK 2u
 #define AUDCORE_SKIN_EVENT_SNAPSHOT 1u
 #define AUDCORE_SKIN_EVENT_DELTA 2u
 #define AUDCORE_SKIN_EVENT_TRANSIENT 3u
@@ -82,6 +84,10 @@ typedef struct {
        ABI 0.1 modules omit these fields and receive the host defaults. */
     uint32_t themes;
     float scale_min, scale_max, scale_default;
+    /* ABI 0.3: append-only linking capability bitmask
+       (AUDCORE_SKIN_CAP_CUSTOM_CHANNEL_LINK | AUDCORE_SKIN_CAP_CUSTOM_RECORDING_LINK).
+       ABI 0.1/0.2 modules omit this field and retain host-managed linking. */
+    uint32_t capabilities;
 } audcore_skin_descriptor;
 
 /* Export name: audcore_skin_get_descriptor. Returned storage remains valid until

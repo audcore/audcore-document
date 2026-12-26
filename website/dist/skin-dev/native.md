@@ -43,6 +43,16 @@
 - 参数推送在原生事件的 JSON 负载中以 `type: "effectParameters"` 标识，`updates` 数组与网页皮肤一致，每项包含 `channel`、`instance`、`expectedEffect` 和 `parameters`（含 `id`、`title`、`shortTitle`、`units`、`normalized`、`plain`、`display`、`names`、`writable`、`defaultNormalized`、`stepCount`）。
 - 发送 `{"method":"effect.setParameter","params":{"id":1,"instance":42,"parameter":0,"normalized":0.5,"expectedEffect":{...}}}` 按参数 ID 写入 0 到 1 的归一化值。响应中的 `normalized` 为宿主当前读到的值，`queued_normalized` 表示已接受、等待效果器确认的值。参数变化以宿主推送为准，与效果器窗口及本地 WebSocket API 同步。
 
+### 自有链接与多通道批量接口
+
+原生 ABI 0.3 在 `audcore_skin_descriptor` 尾部追加了 `uint32_t capabilities` 字段（ABI 0.1/0.2 模块缺省为 `0`，保持宿主原有链接逻辑不变）：
+
+- `AUDCORE_SKIN_CAP_CUSTOM_CHANNEL_LINK`（`1u`）：声明自有通道链接，关闭宿主原有通道链接展开（保留输入互斥），禁用 `effect.moveSlot`、`menu.openLink`、`menu.openLinkSettings`，并开放以下批量 JSON 命令：
+  - `channel.setMutes`、`channel.setGains`、`channel.setSolos`、`channel.setFxBypasses`、`effect.setBypasses`（参数均为 `{"items":[...]}`，字段与网页版一致）
+  - `linking.setShortcutInterception`（`{"enabled":true|false}`）：启用后，皮肤可见期间全局通道静音/效果器旁通快捷键以 `AUDCORE_SKIN_EVENT_TRANSIENT` 推送 `{"version":1,"type":"shortcut","action":"channel_mute"|"effect_bypass","id":...,"instance":...}`
+  - `linking.setShortcutRules`（`{"rules":{...}|null}`）：同步声明式快捷键联动表，供皮肤隐藏、销毁或托盘静默启动时由宿主直接执行
+- `AUDCORE_SKIN_CAP_CUSTOM_RECORDING_LINK`（`2u`）：声明自有通道录音链接，关闭宿主 `recording_group` 展开，`menu.openRecording` 仅保留「录制时机」，并开放批量录音命令 `channel.setRecordings`（`{"items":[{"id":1,"recording":true}]}`）。
+
 ## 皮肤数据存储
 
 从声核 v0.0.4110 起，原生皮肤通过 `host.command` 使用与网页相同的两个存储区：`document.storage` 跟随当前工程，`local.storage` 保存在本机并跨工程共用。宿主按皮肤 ID 自动隔离；每个存储区提供 `get`、`set`、`remove`、`keys`、`clear`，无需传入皮肤 ID。保存时机、限制及返回值见 [网页皮肤存储说明](https://audcore.utae.cn/skin-dev/web.md#皮肤数据存储)。

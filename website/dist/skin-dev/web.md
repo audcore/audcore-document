@@ -17,7 +17,8 @@
   "window": { "default": [720, 480], "min": [320, 240], "max": null, "resizable": true, "maximizable": true },
   "themes": ["dark", "light"],
   "scale": { "min": 0.75, "max": 2, "default": 1 },
-  "languages": ["zh", "en", "ja"]
+  "languages": ["zh", "en", "ja"],
+  "linking": { "channel": false, "recording": false }
 }
 ```
 
@@ -110,15 +111,20 @@ const showMeters = await local.get("showMeters");
 | `channel.remove(id, expectedChannel)` | 删除通道 |
 | `channel.setName(id, name, expectedChannel)` | 修改名称 |
 | `channel.setMute(id, muted, expectedChannel)` | 静音 |
+| `channel.setMutes(items)` | 批量设置多通道静音（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setSolo(id, solo, expectedChannel)` | 独奏 |
+| `channel.setSolos(items)` | 批量设置多通道独奏（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setSoloSafe(id, safe, expectedChannel)` | 独奏保护 |
 | `channel.setGain(id, db, expectedChannel)` | 设置音量 |
+| `channel.setGains(items)` | 批量设置多通道音量（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setRecording(id, recording, expectedChannel)` | 设置录音 |
+| `channel.setRecordings(items)` | 批量设置多通道录音（仅在声明 `linking.recording: true` 时可用） |
 | `channel.getPan(id, expectedChannel)` | 读取当前声向 `{pan, pan_rotation}`。旋转期间快照和增量中的 `pan` 是播放零点的基准角度，未设置时按 0 处理 |
 | `channel.setPan(id, degrees, expectedChannel)` | 设置 −180 至 180 度的固定声向，同时停转。传 0 归正 |
 | `channel.setPanRotation(id, seconds, expectedChannel)` | 保持当前角度切换转速。可选 ±1、±2、±4、±8、±16 秒，负数反向，0 停在当前位置。跟随全局播放和暂停 |
 | `channel.setPhase(id, degrees, expectedChannel)` | 设置相位 |
 | `channel.setFxBypass(id, bypass, expectedChannel)` | 旁通通道效果链 |
+| `channel.setFxBypasses(items)` | 批量旁通多通道效果链（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setInput(id, index, expectedChannel)` | 设置输入 |
 | `channel.setHidden(id, hidden, expectedChannel)` / `channel.showHidden()` | 隐藏通道 / 显示隐藏通道 |
 | `channel.setAlignRight(id, right, expectedChannel)` | 设置通道靠右 |
@@ -156,6 +162,7 @@ async function reversePan(channel) {
 | `effect.moveSlot(id, instance, index, expectedEffect, expectedTarget)` | 按链接插槽移动效果器 |
 | `effect.copyTo(id, instance, target, index, expectedEffect, expectedChannel, expectedRack)` | 复制效果器到目标通道 |
 | `effect.setBypass(id, instance, bypass, expectedEffect)` | 设置效果器旁通 |
+| `effect.setBypasses(items)` | 批量设置多通道效果器旁通（仅在声明 `linking.channel: true` 时可用） |
 | `effect.setOffline(id, instance, offline, expectedEffect)` | 设置单个效果器的离线状态，订阅读取 `rack[].offline` |
 | `effect.setWet(id, instance, wet, expectedEffect)` | 设置干湿比例 |
 | `effect.onParameters(listener)` | 监听效果器参数推送，同步返回取消订阅函数；需在 `state.subscribe` 中传入 `{ effectParameters: true }` |
@@ -191,6 +198,47 @@ const stopState = await window.audcore.state.subscribe(onState, { effectParamete
 ```
 
 调用 `effect.setParameter` 写入时，回执中的 `normalized` 是宿主当前读到的值，`queued_normalized` 表示已经接受、等待效果器确认的值。参数变化以宿主推送为准，皮肤、效果器窗口与本地 WebSocket API 均同步接收同一控制器的更新。
+
+### 自有链接与多通道批量接口
+
+皮肤可在 `manifest.json` 中独立声明是否自行实现 **通道链接**（`linking.channel`）和 **通道录音链接**（`linking.recording`），两项均为可选布尔值，缺省为 `false`（沿用宿主原有链接功能，不影响现有皮肤）：
+
+- **`linking.channel: true`**：
+  - 自动关闭宿主原有的通道链接展开（`mute`、`gain`、`solo`、`ExclusiveSolo`、`fx_bypass`、效果器 `bypass` 与槽位对齐 `slots`），并将通道链接交由皮肤自行控制；宿主原有的 **输入互斥** 保持生效。
+  - `effect.move` 改为普通无槽位链接移动；`effect.moveSlot`、`menu.openLink`、`menu.openLinkSettings` 将返回错误。
+  - 开放通道批量接口（单次事务、单条撤销记录、每个目标支持附带身份快照且不允许重复 ID）：
+    - `channel.setMutes([{ id, muted, expectedChannel? }, ...])`（先执行静音，再按顺序取消静音并保留输入互斥）
+    - `channel.setGains([{ id, db, expectedChannel? }, ...])`（遵守 0 dB 推子上限设置）
+    - `channel.setSolos([{ id, solo, expectedChannel? }, ...])`
+    - `channel.setFxBypasses([{ id, bypass, expectedChannel? }, ...])`
+    - `effect.setBypasses([{ id, instance, bypass, expectedEffect? }, ...])`
+  - **全局快捷键混合联动**：
+    - `linking.subscribeShortcuts(listener)`：皮肤可见且已订阅时，宿主将全局通道静音与效果器旁通快捷键转发给皮肤（事件为 `{ action: "channel_mute", id }` 或 `{ action: "effect_bypass", id, instance }`），由皮肤按自有规则调用批量接口执行。
+    - `linking.setShortcutRules(rules)`：同步声明式联动表到当前工程的皮肤存储，在皮肤隐藏、销毁或托盘静默启动未打开界面时由宿主直接按 UUID 查表执行（传入 `null` 清除规则；未配置规则时按单通道/单效果器切换，不触发旧链接组）：
+
+```js
+await window.audcore.linking.setShortcutRules({
+  channelMutes: {
+    "<source_chain_uuid>": {
+      mute: [{ chainUuid: "<target_uuid>", muted: true }],
+      unmute: [
+        { chainUuid: "<target_uuid>", muted: false },
+        { chainUuid: "<mutex_uuid>", muted: true }
+      ]
+    }
+  },
+  effectBypasses: {
+    "<source_effect_uuid>": {
+      bypass: [{ effectUuid: "<target_effect_uuid>", bypass: true }],
+      unbypass: [{ effectUuid: "<target_effect_uuid>", bypass: false }]
+    }
+  }
+});
+```
+
+- **`linking.recording: true`**：
+  - 自动关闭宿主原有的 `recording_group` 录音分组展开；`menu.openRecording` 自动隐藏「录音分组 / 清空分组」，仅保留「录制时机」。
+  - 开放录音批量接口：`channel.setRecordings([{ id, recording, expectedChannel? }, ...])`，在同一次宿主调度内同步启停多通道录音。
 
 ### 宿主菜单
 
