@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="声核 MIDI 输入使用说明：连接 MIDI 键盘或虚拟 MIDI 口，驱动 VSTi 乐器与 MIDI 效果器，并利用通道发送实现单路分发与多路合并。"><meta name="theme-color" content="#fafbfc"><title>MIDI 输入 - 声核 Audcore</title><link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 256x256" type="image/x-icon"><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/site.css"></head><body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="声核首页"><img src="/assets/logo.svg" width="60" height="60" alt=""><span class="brand-name"><strong>声核</strong><span>audcore</span></span></a>
+    <nav aria-label="主导航"><a href="/#features">功能</a><a href="/effects/">效果器</a><a href="/guide/" aria-label="指北"><span class="nav-full">指北</span><span class="nav-short" aria-hidden="true">指北</span></a><a href="/gallery/" aria-label="效果链" hidden><span class="nav-full">效果链</span><span class="nav-short" aria-hidden="true">效果链</span></a><a href="https://www.bilibili.com/video/BV1EiaY6zEne/" target="_blank" rel="noopener noreferrer">视频</a></nav>
+  </header>
+<main id="main"><section class="page-header wrap"><h1>MIDI 输入</h1><p>在通道输入中直接选择 MIDI 设备，驱动 VSTi 乐器或 MIDI 控制效果器，并沿用通道发送实现分发与合并。</p></section>
+<div class="wrap reading">
+<section class="guide-panel"><h2>统一通道：不区分音频通道和 MIDI 通道</h2><p>声核不单独拆出独立的 MIDI 轨道类型。任意通道都可以直接选择一台 MIDI 输入设备作为原生输入；经过机架中的 VSTi 乐器插件后，信号即成为标准立体声音频流，后续的音频效果器、推子、声像、电平表、录音和输出路由全部与普通通道一致。</p><p>每条通道仍保持单一原生输入：选中 MIDI 设备时会自动替换原有音频输入，切回音频输入或空输入时会自动释放 MIDI 绑定。</p></section>
+<section class="guide-panel"><h2>快速上手：接上 MIDI 键盘弹 VSTi</h2><ol><li>连接 USB MIDI 键盘、电钢琴、声卡 MIDI 口，或启动 loopMIDI 等虚拟 MIDI 端口。</li><li>打开通道顶部的输入菜单，在「MIDI 输入」分组中直接点击目标设备名。</li><li>在该通道机架中添加 64 位 VST3 乐器插件（VSTi），按需在其后继续串联均衡、混响等音频效果器。</li><li>在通道下方发送区域添加耳机监听或混音输出，调低音量后试弹。</li></ol><p>声核默认将所选设备的全部 MIDI 通道（1–16）原样透传给插件；如需指定特定 MIDI 通道，直接在插件界面中设置即可。</p></section>
+<section class="guide-panel"><h2>一对多分发与多对一合并</h2><p>利用声核现有的
+<a href="/sends-sidechain/">发送与侧链</a>
+路由，即可自由组合多个 MIDI 输入与乐器/效果器：</p><ul><li><strong>单个 MIDI 输入分发到多个通道（1→N）</strong>：新建一条空机架通道选择 MIDI 键盘，再通过发送将它分别送到钢琴通道和弦乐通道，即可叠音色演奏；静音某条目标通道或关闭对应发送即可单独开关。</li><li><strong>多个 MIDI 输入合并到同一通道（N→1）</strong>：分别建立两条通道选择键盘 A 和键盘 B（或脚踏板/控制器），将它们同时发送到同一个目标通道，目标通道会自动合并全部入站 MIDI 事件并按采样时刻排序。</li><li><strong>音频与 MIDI 同时进入同一通道</strong>：例如人声通道选择麦克风输入，再由另一条选了 MIDI 键盘的通道发送到人声通道，人声通道上的 MIDI 驱动和声或修音插件即可同时收到人声音频与 MIDI 音符。</li></ul><p>当上游 MIDI 通道静音、发送关闭或设备断开时，声核会自动向目标通道补发对应音符的 NoteOff，避免挂音。</p></section>
+<section class="guide-panel"><h2>支持的 MIDI 消息与控制</h2><ul><li><strong>音符与触后</strong>：Note On、Note Off、复音触后（Poly Pressure），按音频块内精确采样偏移投递给声明了事件输入总线的 VST3 插件。</li><li><strong>踏板、调制轮与弯音</strong>：CC 控制器（如延音踏板 CC64、调制轮 CC1）、通道触后（Channel Pressure）和弯音轮（Pitch Bend），自动通过插件的 VST3 MIDI 映射表转为对应参数变化。</li><li><strong>热插拔与离线保留</strong>：重新插拔 MIDI 设备时自动更新设备列表；工程中已绑定的设备暂时离线时会保留原配置并标注离线，重新连接后自动恢复。</li></ul></section>
+<section class="guide-panel"><h2>常见问题排查</h2><ul><li><strong>输入菜单里看不到「MIDI 输入」分组</strong>：确认系统已识别 MIDI 设备且未被其他独占程序占用；部分旧款 USB MIDI 设备需先安装官方驱动，插上后可在设置中刷新设备。</li><li><strong>弹琴有输入但没有声音</strong>：确认通道或目标通道已加载支持 MIDI 的 VST3 乐器/效果器且未旁通、未静音，通道已发送到监听输出，且插件内部未限制到不匹配的 MIDI 通道。</li><li><strong>踏板或弯音轮没反应</strong>：检查目标 VST3 插件自身是否声明了对应 CC / 弯音的 MIDI 映射，或在插件界面中确认踏板/弯音选项已开启。</li></ul><p>仍有问题可在
+<a href="https://github.com/audcore/audcore-document/issues">BUG 反馈</a>
+提供声核版本、MIDI 设备型号、插件名称与复现步骤。</p></section></div></main>
+<footer class="site-footer wrap">
+  <div class="footer-brand">
+    <a class="brand" href="/"><img src="/assets/logo.svg" width="60" height="60" alt=""><span class="brand-name"><strong>声核</strong><span>audcore</span></span></a>
+    <p>免费、轻巧的实时调音台。<br>让声音，自由连接。</p>
+  </div>
+  <nav class="footer-column" aria-label="产品导航">
+    <h2>产品</h2>
+    <a href="/#features">功能介绍</a>
+    <a href="/download/">下载</a>
+    <a href="/gallery/" hidden>效果链</a>
+    <a href="/changelog/">更新记录</a>
+  </nav>
+  <nav class="footer-column" aria-label="了解声核">
+    <h2>了解声核</h2>
+    <a href="/guide/">指北</a>
+    <a href="/guide/#roadmap">待办</a>
+    <a href="/sponsor/">赞助</a>
+    <a href="/guide/#agreement">协议</a>
+  </nav>
+  <div class="footer-feedback footer-column">
+    <h2>交流</h2>
+    <p>声核仍在早期内测。<br>欢迎加入互助交流群。</p>
+    <a href="https://github.com/audcore/audcore-document/issues">BUG 反馈</a>
+    <a href="/guide/#community">互助交流群</a>
+  </div>
+  <div class="footer-meta">
+    <small>© 2026 声核<span class="footer-separator"> · </span><a href="https://lab.magiconch.com/" target="_blank" rel="noopener noreferrer">神奇海螺试验场</a></small>
+    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">辽ICP备2022004311号-4</a>
+  </div>
+</footer>
+</body></html>
