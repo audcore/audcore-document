@@ -3,7 +3,7 @@
 <a class="skip-link" href="#main">跳到正文</a>
 <header class="site-header wrap"><a class="brand" href="/" aria-label="声核首页"><img src="/assets/logo.svg" width="60" height="60" alt=""><span class="brand-name"><strong>声核</strong><span>Audcore</span></span></a><nav aria-label="主导航"><a href="/">首页</a><a href="/effects/">效果器</a><a href="/guide/">指北</a><a href="/api/" aria-current="page">API</a></nav></header>
 <main id="main"><section class="page-header wrap"><h1>本地 API 与 SDK</h1><p>让自己的网页和工具连接声核，读取通道、调整参数，并实时接收变化。</p></section>
-<div class="wrap api-layout"><nav class="toc" aria-label="API 文档目录"><a href="#demo">连接演示</a><a href="#start">开始使用</a><a href="#protocol">通信协议</a><a href="#resources">资源接口</a><a href="#pan">通道声向</a><a href="#subscriptions">实时订阅</a><a href="#sdk">SDK 与版本</a></nav>
+<div class="wrap api-layout"><nav class="toc" aria-label="API 文档目录"><a href="#demo">连接演示</a><a href="#start">开始使用</a><a href="#protocol">通信协议</a><a href="#resources">资源接口</a><a href="#pan">通道声向</a><a href="#subscriptions">实时订阅</a><a href="#commands">共同控制命令</a><a href="#sdk">SDK 与版本</a></nav>
 <section id="demo" class="api-section"><h2>试着控制通道</h2><p>在运行声核的这台电脑上打开本页，先在声核设置的「API 连接管理」中开启本地 API。点击连接后，在声核中允许「声核官网演示」。</p>
 <form id="demo-form" class="share-form"><label for="demo-url">本地连接地址<input id="demo-url" type="text" value="ws://127.0.0.1:38533/api/v1" autocomplete="off" spellcheck="false"></label><button id="demo-connect" class="pill" type="submit">连接声核</button></form>
 <p id="demo-status" class="feedback" role="status" aria-live="polite">尚未连接</p><div id="demo-channels" class="demo-channels"><p class="subtle">连接并允许后，通道会显示在这里。</p></div>
@@ -54,7 +54,7 @@ await audcore.updateChannel(id, { pan: 45, pan_rotation: 8 }); // 从 45° 开�
 <p>直接使用 WebSocket 时，把路径中的 mic 换成通道列表返回的字符串 ID。下面的请求让声音从 45° 开始，每 4 秒反向旋转一圈。</p>
 <pre><code>{"id":"17","method":"PATCH","path":"/channels/mic","body":{"pan":45,"pan_rotation":-4}}</code></pre></section>
 <section id="node-graph" class="api-section"><h2>节点图与显示顺序</h2><p>新增 <code>GET /graph</code> 返回 revision、图状态 sequence、visual_order、inputs、outputs 及完整 graph。visual_order 按普通通道在前、右侧常驻通道在后的规则列出资源 ID；通道的 visual_index 表示显示位置，不能用内部 index 代替。端点包含 pair_index、channel_offset、独立 device 和 primary_device；通道 inputs、rack、sends 分别对应输入、效果顺序和发送目标。</p><p>使用固定 SDK 的通用 request 方法调用 <code>PATCH /graph</code>，提交原 revision 和 edits。支持空通道新增、删除、order_chains、set_rack、set_sends 及名称和输入编辑；隐藏通道须保留，新效果器只可来自 /plugins。结构操作在音频运行时生效并进入原生撤销历史；版本冲突返回 409，加载失败会尝试恢复原有配置，恢复失败另行明确报错。音量、静音、旁通、离线和参数使用各自的资源接口。</p><p>订阅 /graph 后，初次完整快照之后只推送 edits；每个增量含 base_revision、revision 和图状态 sequence。节流合并使用 changes 数组，必须依次应用，不得只取最后一项；按图状态 sequence 跳过已经确认的旧增量。图内整数 ID 与通道资源的字符串 ID 不可混用。</p><p>完整字段和请求格式见
-<a href="https://github.com/audcore/audcore-document/blob/main/docs/%E6%9C%AC%E5%9C%B0API.md">本地 API 文档</a>
+<a href="/api/local.md">本地 API 文档</a>
 。</p></section>
 <section id="subscriptions" class="api-section"><h2>实时订阅</h2><pre><code>{"id":"5","method":"POST","path":"/subscriptions","body":{"resource":"/channels","frequency_hz":10}}
 {"id":"5","status":201,"data":{"subscription_id":"sub-1","frequency_hz":10}}
@@ -70,6 +70,7 @@ await subscription.unsubscribe();
 await audcore.disconnect();</code></pre>
 <p>连接断开自动取消全部订阅；SDK 默认自动重连并重新订阅，每次重新接收快照。撤销授权或拒绝连接后停止重连。服务端通过 WebSocket 心跳识别失联连接，最长约 45 秒清理；正常关闭立即清理。每连接最多 32 个订阅，消息上限 64 KiB，每秒最多 120 条请求；过慢的接收端会断开并通过重连恢复快照。</p></section>
 <section id="commands" class="api-section"><h2>与皮肤共用的控制命令</h2>
+<p>新增命令已在声核 v0.0.4512 测试版验证。使用较早版本时，请在收到 404 后停用对应功能。仅更新 SDK 不会为旧版声核添加宿主命令。</p>
 <p>SDK 1.4.0 使用和皮肤相同的控制分组。独立面板使用字符串通道和效果器 ID。可订阅 <code>/transport</code> 和 <code>/history</code>，也可在 <code>/meters</code> 订阅中启用 <code>loudness</code>。</p>
 <pre><code>const group = await client.linking.getGroup(id)
 await client.linking.setGroup(id, "A1", { gain: true })

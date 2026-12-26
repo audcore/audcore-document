@@ -1,4 +1,4 @@
-import { AudcoreClient } from '/sdk/1.0.0/audcore.mjs';
+import { AudcoreClient } from '/sdk/1.4.0/audcore.mjs';
 const form=document.getElementById('demo-form'),status=document.getElementById('demo-status'),list=document.getElementById('demo-channels'),address=document.getElementById('demo-url'),connect=document.getElementById('demo-connect');
 const channels=new Map(),rows=new Map();let client=null;
 function connectionState(state){
