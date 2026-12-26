@@ -35,7 +35,16 @@
 - `channel.setPan` 传 `degrees`（−180 至 180），固定方向并停转。0 为归正。
 - `channel.setPanRotation` 传 `seconds`（±1、±2、±4、±8、±16 秒），负数反向，0 停在当前位置。
 
+### 单次跳过联动
+
+在 `channel.setGain`、`channel.setMute`、`channel.setSolo`、`channel.setFxBypass`、`effect.setBypass` 或 `channel.setRecording` 的 params 中传布尔值 `skipLink`。例如 `{"method":"channel.setGain","params":{"id":1,"db":-6,"skipLink":true}}` 只调整当前通道。省略或传 false 沿用原有联动。保留输入互斥与分组，不需要接管宿主链接。
+
 ### 效果器参数
+
+收到状态快照后，无需开启参数订阅即可发送以下命令。结果通过同一请求 ID 的响应事件返回，字段与下方推送一致。可在 params 中加入 `expectedEffect` 校验身份。离线、未加载或身份已变化时返回错误。
+
+- `{"method":"effect.getParameters","params":{"id":1,"instance":42}}` 返回参数数组。
+- `{"method":"effect.getParameter","params":{"id":1,"instance":42,"parameter":0}}` 返回指定参数 ID 的单项。
 
 从声核 v0.0.4499 起，原生皮肤可按需订阅并调节已加载效果器的参数（支持隐藏通道，可撤销和重做）：
 

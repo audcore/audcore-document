@@ -33,13 +33,44 @@ await client.setPan(id, 0); // 停转并归正
 await client.updateChannel(id, { pan: 45, pan_rotation: 8 });
 ```
 
+## 与皮肤共用的控制方法
+
+SDK 1.3.0 提供 `client.channel` 和 `client.effect`。在支持单次跳过联动的宿主上，末尾传 `{ skipLink: true }` 只改变当前目标，保留输入互斥和分组。传 false 或省略后继续按原规则联动。原始 WebSocket 在 PATCH 请求体中传布尔值 `skip_link`，不写入工程。
+
+| SDK 方法 | 请求路径 | 请求字段 |
+| --- | --- | --- |
+| `channel.setGain(id, db, options)` | `/channels/{id}` | gain_db |
+| `channel.setMute(id, muted, options)` | `/channels/{id}` | mute |
+| `channel.setFxBypass(id, bypass, options)` | `/channels/{id}` | fx_bypass |
+| `channel.setSolo(id, solo, options)` | `/solo` | channel、on |
+| `channel.setRecording(index, recording, options)` | `/recording/channels/{index}` | active |
+| `effect.setBypass(effectId, bypass, options)` | `/effects/{id}` | bypass |
+
+```js
+await client.channel.setGain(channel.id, -6, { skipLink: true });
+await client.channel.setGain(channel.id, -3); // 正常联动
+const params = await client.effect.getParameters(effectId);
+const p = params.find(item => item.writable);
+if (p) {
+  const current = await client.effect.getParameter(effectId, p.id);
+  console.log(current.title, current.display ?? current.normalized);
+  await client.effect.setParameter(effectId, p.id, 0.5);
+}
+const stop = await client.effect.onParameters(effectId, updates => console.log(updates));
+// 结束监听时调用 await stop()
+```
+
+通道使用 `getChannels()` 返回的字符串 id，录音使用该通道的数字 index。效果器使用 `getEffects()` 返回的字符串 id。新接口的参数与皮肤一致，使用数字 id、title、shortTitle、units、normalized、plain、display、names、writable、defaultNormalized 和 stepCount。参数列表不含隐藏参数。监听时返回 `[{ instance, parameters }]`，删除实例时 parameters 为 null。宿主只推送归一化值时，旧显示文字和实际值会清空。旧版顶层 `client.getParameters()` 和 `client.setParameter()` 保留字符串参数 ID 与原字段。
+
+其余同名方法包括 `channel.getPan`、`setPan`、`setPanRotation`、`setPhase`、`setSoloSafe`、`setAlignRight` 和 `effect.setWet`、`setOffline`。旧版 `updateChannel`、`updateEffect`、`setSolo`、`setChannelRecording` 也可以在原参数末尾传入相同的联动选项。
+
 ## 固定版本 SDK
 
-SDK 独立版本为 **1.2.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
+SDK 独立版本为 **1.3.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
 
 ```js
 import { AudcoreClient } from
-  'https://audcore.utae.cn/sdk/1.2.0/audcore.mjs';
+  'https://audcore.utae.cn/sdk/1.3.0/audcore.mjs';
 
 const client = new AudcoreClient({ appName: '我的控制面板' });
 client.on('authorization-pending', () => {
@@ -86,7 +117,7 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | DELETE | `/subscriptions/{id}` | 取消订阅 |
 | DELETE | `/connections/current` | 断开并清理当前连接 |
 
-所有资源 ID 为字符串。音量范围为 -90 至 12 dB；参数归一化值范围为 0–1。离散参数按步数取整；参数响应包含是否可写、默认值、名称、单位、当前值以及可用的实际值和显示文本。离线或未加载效果器不能读取参数。新增图编辑接口支持通道增删、效果器装卸排序及当前端点间的路由编辑；仍不开放全局设备切换、音频启停或文件操作。旧版主程序对不支持的接口可能返回 404。
+原始协议中的通道、效果器和参数资源 ID 为字符串。SDK 1.3.0 的 `client.effect` 将参数 ID 转为数字。音量范围为 -90 至 12 dB；参数归一化值范围为 0–1。离散参数按步数取整；参数响应包含是否可写、默认值、名称、单位、当前值以及可用的实际值和显示文本。离线或未加载效果器不能读取参数。新增图编辑接口支持通道增删、效果器装卸排序及当前端点间的路由编辑；仍不开放全局设备切换、音频启停或文件操作。旧版主程序对不支持的接口可能返回 404。
 
 参数的 `writable` 表示宿主可依据插件声明尝试写入。只读或隐藏参数返回 `false`。即使该字段为 `true`，插件仍可能拒绝某次写入，此时 `PATCH` 返回 400 `parameter_not_writable`。写回当前值也会尝试写入，结果仅代表这一次请求。
 

@@ -107,23 +107,24 @@ const showMeters = await local.get("showMeters");
 
 | 方法 | 用途 |
 | --- | --- |
+| `channel.addNode(kind, index, binding)` | 新建已接好输入或输出的通道。kind 取 `input` 或 `output`，binding 传当前图的 `[声道偏移, 设备条目或 null, backend, 对应输入或输出设备]`，设备变化后需要重新选择 |
 | `channel.add(mode)` | 按模式新建通道 |
 | `channel.remove(id, expectedChannel)` | 删除通道 |
 | `channel.setName(id, name, expectedChannel)` | 修改名称 |
-| `channel.setMute(id, muted, expectedChannel)` | 静音 |
+| `channel.setMute(id, muted, expectedChannel, options?)` | 静音 |
 | `channel.setMutes(items)` | 批量设置多通道静音（仅在声明 `linking.channel: true` 时可用） |
-| `channel.setSolo(id, solo, expectedChannel)` | 独奏 |
+| `channel.setSolo(id, solo, expectedChannel, options?)` | 独奏 |
 | `channel.setSolos(items)` | 批量设置多通道独奏（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setSoloSafe(id, safe, expectedChannel)` | 独奏保护 |
-| `channel.setGain(id, db, expectedChannel)` | 设置音量 |
+| `channel.setGain(id, db, expectedChannel, options?)` | 设置音量 |
 | `channel.setGains(items)` | 批量设置多通道音量（仅在声明 `linking.channel: true` 时可用） |
-| `channel.setRecording(id, recording, expectedChannel)` | 设置录音 |
+| `channel.setRecording(id, recording, expectedChannel, options?)` | 设置录音 |
 | `channel.setRecordings(items)` | 批量设置多通道录音（仅在声明 `linking.recording: true` 时可用） |
 | `channel.getPan(id, expectedChannel)` | 读取当前声向 `{pan, pan_rotation}`。旋转期间快照和增量中的 `pan` 是播放零点的基准角度，未设置时按 0 处理 |
 | `channel.setPan(id, degrees, expectedChannel)` | 设置 −180 至 180 度的固定声向，同时停转。传 0 归正 |
 | `channel.setPanRotation(id, seconds, expectedChannel)` | 保持当前角度切换转速。可选 ±1、±2、±4、±8、±16 秒，负数反向，0 停在当前位置。跟随全局播放和暂停 |
 | `channel.setPhase(id, degrees, expectedChannel)` | 设置相位 |
-| `channel.setFxBypass(id, bypass, expectedChannel)` | 旁通通道效果链 |
+| `channel.setFxBypass(id, bypass, expectedChannel, options?)` | 旁通通道效果链 |
 | `channel.setFxBypasses(items)` | 批量旁通多通道效果链（仅在声明 `linking.channel: true` 时可用） |
 | `channel.setInput(id, index, expectedChannel)` | 设置输入 |
 | `channel.setHidden(id, hidden, expectedChannel)` / `channel.showHidden()` | 隐藏通道 / 显示隐藏通道 |
@@ -131,10 +132,23 @@ const showMeters = await local.get("showMeters");
 | `channel.setOrder(ids, expected)` | 按完整 ID 列表排序 |
 | `channel.addSend(id, targetId, expectedChannel)` | 添加发送 |
 | `channel.removeSend(id, index, expected)` | 删除发送 |
+| `channel.removeSends(routes)` | 一次移除多条发送，每项为 `{ id, index, expected }`，expected 须含通道身份 channel。任一项已改变则整体取消 |
 | `channel.moveSend(id, from, to, expected, expectedChannel)` | 调整发送顺序 |
 | `channel.setSendLevel(id, index, db, expected)` | 设置发送电平 |
 | `channel.setSendEnabled(id, index, enabled, expected)` | 启用或停用发送 |
 | `channel.setSendTap(id, index, tap, expected)` | 设置发送取点 |
+
+### 单次跳过联动
+
+音量、静音、独奏、效果链旁通、单效果器旁通、通道录音都接受末尾选项 `{ skipLink: true }`。未传或传 false 时沿用原有联动。只影响本次操作，保留分组和输入互斥。无需声明自有链接。拖动时每次发送当前 Ctrl 状态。
+
+```js
+await window.audcore.channel.setGain(id, db, { skipLink: event.ctrlKey });
+await window.audcore.channel.setMute(id, true, expectedChannel, { skipLink: true });
+await window.audcore.effect.setBypass(id, instance, true, expectedEffect, { skipLink: true });
+```
+
+省略身份时可以把选项放在身份参数的位置。需要防止旧控件误改替换后的通道或效果器时，保留身份参数。
 
 ### 声向示例
 
@@ -161,10 +175,12 @@ async function reversePan(channel) {
 | `effect.move(id, instance, index, expectedEffect, expectedTarget)` | 移动效果器 |
 | `effect.moveSlot(id, instance, index, expectedEffect, expectedTarget)` | 按链接插槽移动效果器 |
 | `effect.copyTo(id, instance, target, index, expectedEffect, expectedChannel, expectedRack)` | 复制效果器到目标通道 |
-| `effect.setBypass(id, instance, bypass, expectedEffect)` | 设置效果器旁通 |
+| `effect.setBypass(id, instance, bypass, expectedEffect, options?)` | 设置效果器旁通 |
 | `effect.setBypasses(items)` | 批量设置多通道效果器旁通（仅在声明 `linking.channel: true` 时可用） |
 | `effect.setOffline(id, instance, offline, expectedEffect)` | 设置单个效果器的离线状态，订阅读取 `rack[].offline` |
 | `effect.setWet(id, instance, wet, expectedEffect)` | 设置干湿比例 |
+| `effect.getParameters(id, instance, expectedEffect?)` | 一次读取指定效果器的参数数组 |
+| `effect.getParameter(id, instance, parameter, expectedEffect?)` | 按参数 ID 读取单项 |
 | `effect.onParameters(listener)` | 监听效果器参数推送，同步返回取消订阅函数；需在 `state.subscribe` 中传入 `{ effectParameters: true }` |
 | `effect.setPrimary(id, instance, parameter, normalized, expectedEffect)` | 设置主要参数的归一化值 |
 | `effect.setParameter(id, instance, parameter, normalized, expectedEffect)` | 按参数 ID 写入 0 到 1 的归一化值，支持隐藏通道；支持撤销和重做 |
@@ -177,23 +193,25 @@ async function reversePan(channel) {
 
 ### 效果器参数
 
+收到首份状态快照后即可读取，不需要开启参数订阅。列表与单项使用下方推送中的同一套参数字段，包含只读项，排除隐藏参数。离线、未加载或身份已变化时请求失败。参数 ID 是数字，不应使用列表位置代替。持续显示变化请订阅，避免轮询。
+
+```js
+const fx = window.audcore.effect;
+const parameters = await fx.getParameters(id, instance, expectedEffect);
+const first = parameters.find(p => p.writable);
+if (first) {
+  const current = await fx.getParameter(id, instance, first.id, expectedEffect);
+  console.log(current.title, current.display ?? current.normalized);
+}
+```
+
 从声核 v0.0.4499 起，在 `state.subscribe(listener, { effectParameters: true })` 中启用参数订阅，通过 `effect.onParameters(listener)` 接收各已加载效果器的参数列表及其 `expectedEffect`。每条推送项包含 `channel`、`instance`、`expectedEffect` 和 `parameters`（每项含 `id`、`title`、`shortTitle`、`units`、`normalized`、`plain`、`display`、`names`、`writable`、`defaultNormalized`、`stepCount`）。
 
 ```js
-const stopParams = window.audcore.effect.onParameters(async updates => {
-  for (const item of updates) {
-    const param = item.parameters?.find(p => p.writable);
-    if (param) {
-      await window.audcore.effect.setParameter(
-        item.channel,
-        item.instance,
-        param.id,
-        0.5,
-        item.expectedEffect
-      );
-    }
-  }
+const stopParams = window.audcore.effect.onParameters(updates => {
+  for (const item of updates) console.log(item.instance, item.parameters);
 });
+// 已订阅状态的皮肤直接在原订阅中启用 effectParameters。
 const stopState = await window.audcore.state.subscribe(onState, { effectParameters: true });
 ```
 
