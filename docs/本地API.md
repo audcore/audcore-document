@@ -35,7 +35,7 @@ await client.updateChannel(id, { pan: 45, pan_rotation: 8 });
 
 ## 与皮肤共用的控制方法
 
-SDK 1.3.0 提供 `client.channel` 和 `client.effect`。在支持单次跳过联动的宿主上，末尾传 `{ skipLink: true }` 只改变当前目标，保留输入互斥和分组。传 false 或省略后继续按原规则联动。原始 WebSocket 在 PATCH 请求体中传布尔值 `skip_link`，不写入工程。
+SDK 1.4.0 提供 `client.channel` 和 `client.effect`。在支持单次跳过联动的宿主上，末尾传 `{ skipLink: true }` 只改变当前目标，保留输入互斥和分组。传 false 或省略后继续按原规则联动。原始 WebSocket 在 PATCH 请求体中传布尔值 `skip_link`，不写入工程。
 
 | SDK 方法 | 请求路径 | 请求字段 |
 | --- | --- | --- |
@@ -64,13 +64,77 @@ const stop = await client.effect.onParameters(effectId, updates => console.log(u
 
 其余同名方法包括 `channel.getPan`、`setPan`、`setPanRotation`、`setPhase`、`setSoloSafe`、`setAlignRight` 和 `effect.setWet`、`setOffline`。旧版 `updateChannel`、`updateEffect`、`setSolo`、`setChannelRecording` 也可以在原参数末尾传入相同的联动选项。
 
+### 共同控制接口
+
+网页皮肤用 `window.audcore`，独立面板用已连接的 SDK 1.4.0 `client`。下面统一写成 `api`。原生皮肤通过现有 C ABI 发送同名 `method` 和对象 `params`。调用前请确认宿主支持对应方法，旧版宿主可能返回不支持或 404。
+
+| 场景 | 方法或参数 | 约定 |
+| --- | --- | --- |
+| 宿主联动 | `linking.getGroup(id)`、`setGroup(id, group, controls?)` | 返回 `{group,controls,recordingGroup}`。组名为一个字母加数字，如 A1。传 null 退出组。只更新提供的布尔开关，组内成员共用配置 |
+| 联动开关 | `{mute,gain,fx,slots,solo}` | 依次为静音、音量、效果链旁通、效果器插槽联动和独奏。加入启用静音联动的组时跟随组内静音状态 |
+| 录音分组 | `linking.setRecordingGroup(id, group)` | A 到 E，传 null 退出。与普通联动组分开设置 |
+| 通道 | `channel.clearSolo()`、`setChannelMode(id, mode)`、`getSendTargets(id)` | mode 为 0、1 或 2。发送目标返回 `[{targetId,dest}]`，将 targetId 原样交给 `channel.addSend` |
+| 效果器 | `effect.getCatalog()`、`effect.add(id, entry)` | 从当前可用目录选择一条完整记录传给 add。目录变化后需重新选择，不能传任意文件路径 |
+| 主参数 | `effect.getPrimary(...)`、`setPrimary(..., parameter, normalized)`、`resetPrimary(..., parameter)` | 没有映射返回 null。映射包含 id、label、normalized、default_normalized、minimum、maximum、step、skew、inverted、units。写入时传刚读到的数字 id 和 0 到 1 的值 |
+| 录音 | `recording.getSettings()`、`updateSettings({directory,format})` | 可只传一项。目录用绝对路径。格式为 wav_pcm24、caf_pcm16、caf_pcm24、caf_f32、flac_pcm24 或 opus |
+| 播放 | `transport.getPlaying()`、`setPlaying(playing)` | 读取布尔值，同步全局播放器的播放或暂停 |
+| 历史 | `history.getState()`、`beginEdit()`、`endEdit()`、`undo()`、`redo()` | 读取 undo、redo 计数和 undo_label、redo_label。连续调节在开始时 beginEdit，在 finally 中 endEdit |
+| 音频引擎 | `audio.getStatus()`、`getDevices()`、`selectDevice(deviceId)`、`start()`、`stop()` | 状态字段为 running、sampleRate、bufferFrames、latencyMs、xruns。设备列表含 inputs、outputs 及当前 backend、input、output。传设备 id 或 `system:wasapi`，切换可能中断声音 |
+| 音频设置 | `audio.setSampleRate(rate)`、`setBufferFrames(frames)`、`setTestTone(on, hz = 440)` | 采样率单位 Hz，缓冲单位为帧。实际支持范围取决于设备。测试音 20 到 20000 Hz，用 false 停止 |
+| 效果器扫描 | `plugins.getScanDirs()`、`setScanDirs(dirs)`、`rescan(full = false)` | dirs 是完整的本机绝对目录数组，空数组清空自定义目录。改目录后按需扫描，默认增量，显式传 true 才完整扫描 |
+| 工程和宿主 | `document.new()`、`open()`、`save()`、`app.showConsole()`、`showSettings()`、`quit()`、`restart()` | 使用宿主正常的文件对话框、保存和退出流程。关闭控制台用 `window.close()` |
+
+由宿主排队执行的命令返回 `{accepted:true}`，表示已受理。实际变化以状态通知为准。设备切换、工程操作、扫描和进程退出可能异步完成或被用户取消。只在用户明确操作时执行这些命令。退出或重启时连接可能先于应答关闭。
+
+```js
+// 两端均可用。id 来自自己的通道快照。
+const before = await api.linking.getGroup(id)
+await api.linking.setGroup(id, "A1", { gain: true })
+await api.channel.setGain(id, -6, { skipLink: true })
+await api.linking.setRecordingGroup(id, "B")
+const settings = await api.recording.getSettings()
+```
+
+`skipLink` 只对本次写入有效。Ctrl 按下时传 true，释放后省略。输入互斥仍生效。修改某个效果器的内部参数直接使用 `effect.setParameter`。
+
+### 独立 SDK 与原始请求
+
+本机授权应用可向 `/commands` 发送 POST。请求体包含 `method` 和 `params`，无参数时传空对象。字段采用上表的参数名，录音设置和窗口矩形直接展开到 params。此接口只允许已列出的命令，受限远程遥控连接不能使用。授权会允许控制音频、保存工程、调整扫描目录以及退出声核，请只授权可信应用。
+
+```json
+{"id":"42","method":"POST","path":"/commands","body":{"method":"linking.setGroup","params":{"id":"mic","group":"A1","controls":{"gain":true}}}}
+```
+
+```js
+const slots = await client.getEffects(channelId)
+const effectId = slots[0].id
+const primary = await client.effect.getPrimary(effectId)
+if (primary) await client.effect.resetPrimary(effectId, primary.id)
+await client.effect.copyTo(effectId, targetChannelId, 0)
+const stop = await client.meters.subscribe(frames => console.log(frames), {loudness:true})
+await client.meters.setLoudness(false)
+await stop()
+```
+
+- 通道用字符串 id，效果器用字符串 effectId。复制的 target 是目标通道 id，index 为从 0 开始的插入位置。原有 `channel.setRecording` 仍使用通道 index。
+- 通道结构支持 `channel.add(mode)`、`addNode(kind,index,binding)`、`remove(id)`、`setName(id,name)`、`setInput(id,index)`、`setHidden(id,hidden)`、`showHidden()` 和 `setOrder(ids)`。新建 mode 用 null、0、1。输入 index 传 null 解除。节点 kind 用 input 或 output，binding 为当前端点的 `[channel_offset,device,graph.backend,primary_device]`。通过 GET /graph 读取隐藏通道和端点。
+- 发送电平范围为 −60 到 6 dB，按 0.1 dB 取整。开启推子上限时最高为 0 dB。
+- 发送支持 `channel.addSend(id,targetId)`、`setSendLevel(id,index,db)`、`setSendEnabled(id,index,enabled)`、`setSendTap(id,index,tap)`、`removeSend(id,index)`、`removeSends(routes)` 和 `moveSend(id,from,to,expected)`。移动需传当前完整 sends 数组作为 expected。批量移除的每项含 id、index，可带 expected 路由身份。
+- 效果器支持 `effect.openEditor(effectId)`、`move(effectId,index)`、`moveSlot(effectId,index)`、`remove(effectId)` 和 `copyTo(effectId,target,index)`。复制已加载实例的当前状态，目标须为不同通道。
+- 批量调用 `channel.setMutes`、`setGains`、`setSolos`、`setRecordings`、`setFxBypasses` 时传数组，每项含 id 以及对应的 muted、db、solo、recording、bypass。每批 1 到 32 个不同通道，音量范围 −60 至 12 dB。`effect.setBypasses` 传 `[{effectId,bypass}]`，最多 128 项。原始 params 使用 `{items:[...]}`。按显式目标执行，拒绝重复项。
+- `linking.setShortcutRules(rules)` 的 channelMutes 和 effectBypasses 按工程 UUID 配置，与皮肤声明式规则相同。传 null 清除。一次只允许一个授权应用启用，自管链接皮肤优先。断线后重新调用才能接管，未匹配的目标沿用宿主行为。皮肤的实时快捷键拦截由当前可见皮肤负责。
+- `document.storage` 和 `local.storage` 提供 get、set、remove、keys、clear。分别随工程和本机保存，按应用授权隔离。参数分别为 key、key 和 value、key、无、无。
+- GET 或订阅 `/transport` 返回 `{playing}`，`/history` 返回历史状态。订阅 /meters 时可传 loudness，已有订阅用 PATCH /subscriptions/{subscription_id} 传 `{"loudness":true}`。有数据时增加 loudness、stereo_loudness，单位 LUFS。SDK 的 setLoudness 作用于本客户端当前全部电平订阅。
+- 皮肤自己的国际化、通知、拖入文件、录音保存通知令牌、实时快捷键拦截、启动交接和窗口拖动事件跟随皮肤生命周期。独立应用自行处理这些界面事件，使用 `client.subscribe` 订阅宿主资源。`client.state` 仍表示连接状态。
+- `appearance.setTheme("light" | "dark")`、`appearance.setScale(scale)`、`window.setAlwaysOnTop(enabled)` 控制宿主偏好。使用默认或网页控制台时还可调用 `window.getBounds()`、`getDisplays()`、`setBounds({x,y,width,height})`、`minimize()`、`toggleMaximize()`、`performance.open()`、`effect.openBrowser(id)` 和 `menu.open…`。菜单以宿主控制台客户区坐标 `{x,y}` 定位。位置为屏幕物理像素，客户区尺寸为 96 DPI 逻辑像素。窗口不可用时请求会失败。接口签名见 [SDK 类型声明](https://audcore.utae.cn/sdk/1.4.0/audcore.d.ts)。
+
 ## 固定版本 SDK
 
-SDK 独立版本为 **1.3.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
+SDK 独立版本为 **1.4.0**，API 协议版本为 **v1**。版本文件发布后保持不变；使用时固定完整版本号，不使用 latest。
 
 ```js
 import { AudcoreClient } from
-  'https://audcore.utae.cn/sdk/1.3.0/audcore.mjs';
+  'https://audcore.utae.cn/sdk/1.4.0/audcore.mjs';
 
 const client = new AudcoreClient({ appName: '我的控制面板' });
 client.on('authorization-pending', () => {
@@ -101,6 +165,9 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | GET | `/status` | 音频运行状态、采样率、缓冲、延迟 |
 | GET | `/channels` | 用户通道列表，含视觉位置、对齐分组、输入及发送 |
 | GET / PATCH | `/graph` | 完整音频图及带版本检查的批量结构编辑 |
+| POST | `/commands` | 已授权应用的宿主控制命令 |
+| GET | `/transport`、`/history` | 全局播放和撤销重做状态，可订阅 |
+| PATCH | `/subscriptions/{subscription_id}` | 调整电平订阅的响度开关 |
 | GET | `/plugins` | 可添加的已安装效果器目录 |
 | GET / PATCH | `/channels/{id}` | 读取通道；调整 `gain_db`、`mute`、`fx_bypass`、`channel_mode`、`pan`、`pan_rotation`、`phase`、`align_right` |
 | PATCH | `/channels/{id}/sends/{index}/move` | 将一条发送向上或向下移动一位 |
@@ -117,7 +184,7 @@ SDK 默认在网页来源的 IndexedDB 保存凭证，支持传入自己的异�
 | DELETE | `/subscriptions/{id}` | 取消订阅 |
 | DELETE | `/connections/current` | 断开并清理当前连接 |
 
-原始协议中的通道、效果器和参数资源 ID 为字符串。SDK 1.3.0 的 `client.effect` 将参数 ID 转为数字。音量范围为 -90 至 12 dB；参数归一化值范围为 0–1。离散参数按步数取整；参数响应包含是否可写、默认值、名称、单位、当前值以及可用的实际值和显示文本。离线或未加载效果器不能读取参数。新增图编辑接口支持通道增删、效果器装卸排序及当前端点间的路由编辑；仍不开放全局设备切换、音频启停或文件操作。旧版主程序对不支持的接口可能返回 404。
+原始协议中的通道、效果器和参数资源 ID 为字符串。SDK 1.4.0 的 `client.effect` 将参数 ID 转为数字。音量范围为 -90 至 12 dB；参数归一化值范围为 0–1。离散参数按步数取整；参数响应包含是否可写、默认值、名称、单位、当前值以及可用的实际值和显示文本。离线或未加载效果器不能读取参数。新增图编辑接口支持通道增删、效果器装卸排序及当前端点间的路由编辑。切换全局设备、启停音频和操作工程使用独立的授权命令。旧版主程序对不支持的接口可能返回 404。
 
 参数的 `writable` 表示宿主可依据插件声明尝试写入。只读或隐藏参数返回 `false`。即使该字段为 `true`，插件仍可能拒绝某次写入，此时 `PATCH` 返回 400 `parameter_not_writable`。写回当前值也会尝试写入，结果仅代表这一次请求。
 
