@@ -1,8 +1,8 @@
-# 声核本地 API · SDK 1.4.0
+# 声核本地 API · SDK 1.5.0
 
 ### 共同控制接口
 
-网页皮肤用 `window.audcore`，独立面板用已连接的 SDK 1.4.0 `client`。下面统一写成 `api`。原生皮肤通过现有 C ABI 发送同名 `method` 和对象 `params`。调用前请确认宿主支持对应方法，旧版宿主可能返回不支持或 404。
+网页皮肤用 `window.audcore`，独立面板用已连接的 SDK 1.5.0 `client`。下面统一写成 `api`。原生皮肤通过现有 C ABI 发送同名 `method` 和对象 `params`。调用前请确认宿主支持对应方法，旧版宿主可能返回不支持或 404。
 
 | 场景 | 方法或参数 | 约定 |
 | --- | --- | --- |
@@ -33,6 +33,25 @@ const settings = await api.recording.getSettings()
 
 `skipLink` 只对本次写入有效。Ctrl 按下时传 true，释放后省略。输入互斥仍生效。修改某个效果器的内部参数直接使用 `effect.setParameter`。
 
+### MIDI 输入与定向释放
+
+- 用 `channel.getMidiInputs(id)` 读取当前通道。返回 `devices`、`midiInput`、`open` 和 `sends`。每台设备包含 `id`、`name`、`stable`。优先保存 stable 为 true 的设备 ID。旧驱动只能按唯一名称匹配时 stable 为 false，无法区分的同名端口不列入可选项。设备离线仍保留原绑定。
+- 用 `channel.setMidiInput(id, deviceId, channel = null)` 绑定设备。channel 传 1 到 16，null 接收全部声道。绑定会替换音频输入，传 null 作为 deviceId 只解除 MIDI 绑定。返回宿主应用后的 `{midiInput, open}`。midiInput 为 `{device, channel?}` 或 null，open 说明音频运行且端口已打开。普通通道快照中的字段名为 `midi_input`。
+- sends 只列出发往其他通道的发送。每条包含 `{index, sendId, target, enabled, expected}`。sendId 对应工程发送的 id，调整顺序或开关后保持不变。用当前 index 和 expected 调用 `channel.setSendEnabled(id, index, enabled, expected)`。身份失配时重新读取，不能沿用旧序号重试。
+- 用 `channel.releaseMidi(id, deviceId, target, sendId)` 释放指定来源在该目标上的音符与延音。释放源通道自身时传 `target = id`，省略 sendId。返回 `{queued:true}` 表示已交给音频端。设备、发送或目标不匹配时调用失败。多个来源共享目标时，宿主分别管理延音，相同音高等最后一个来源释放才停。
+- 皮肤用数字通道 ID，可在最后一个位置传 expectedChannel，设备变化见 `state.midiDevices.inputs`。独立面板用字符串通道 ID，可读取或订阅 `/midi/inputs`。原始命令参数按上述同名字段传入。旧宿主不支持时请提示更新。
+
+```js
+// source、deviceId 和 target 均来自用户选择，不能把设备名当作 ID。
+const result = await api.channel.setMidiInput(source, deviceId, 2)
+const state = await api.channel.getMidiInputs(source)
+const route = state.sends.find(item => item.target === target)
+if (result.open && state.midiInput?.device === deviceId && route) {
+  await api.channel.releaseMidi(source, deviceId, target, route.sendId)
+}
+```
+
+
 ### 独立 SDK 与原始请求
 
 本机授权应用可向 `/commands` 发送 POST。请求体包含 `method` 和 `params`，无参数时传空对象。字段采用上表的参数名，录音设置和窗口矩形直接展开到 params。此接口只允许已列出的命令，受限远程遥控连接不能使用。授权会允许控制音频、保存工程、调整扫描目录以及退出声核，请只授权可信应用。
@@ -62,4 +81,4 @@ await stop()
 - `document.storage` 和 `local.storage` 提供 get、set、remove、keys、clear。分别随工程和本机保存，按应用授权隔离。参数分别为 key、key 和 value、key、无、无。
 - GET 或订阅 `/transport` 返回 `{playing}`，`/history` 返回历史状态。订阅 /meters 时可传 loudness，已有订阅用 PATCH /subscriptions/{subscription_id} 传 `{"loudness":true}`。有数据时增加 loudness、stereo_loudness，单位 LUFS。SDK 的 setLoudness 作用于本客户端当前全部电平订阅。
 - 皮肤自己的国际化、通知、拖入文件、录音保存通知令牌、实时快捷键拦截、启动交接和窗口拖动事件跟随皮肤生命周期。独立应用自行处理这些界面事件，使用 `client.subscribe` 订阅宿主资源。`client.state` 仍表示连接状态。
-- `appearance.setTheme("light" | "dark")`、`appearance.setScale(scale)`、`window.setAlwaysOnTop(enabled)` 控制宿主偏好。使用默认或网页控制台时还可调用 `window.getBounds()`、`getDisplays()`、`setBounds({x,y,width,height})`、`minimize()`、`toggleMaximize()`、`performance.open()`、`effect.openBrowser(id)` 和 `menu.open…`。菜单以宿主控制台客户区坐标 `{x,y}` 定位。位置为屏幕物理像素，客户区尺寸为 96 DPI 逻辑像素。窗口不可用时请求会失败。接口签名见 [SDK 类型声明](https://audcore.utae.cn/sdk/1.4.0/audcore.d.ts)。
+- `appearance.setTheme("light" | "dark")`、`appearance.setScale(scale)`、`window.setAlwaysOnTop(enabled)` 控制宿主偏好。使用默认或网页控制台时还可调用 `window.getBounds()`、`getDisplays()`、`setBounds({x,y,width,height})`、`minimize()`、`toggleMaximize()`、`performance.open()`、`effect.openBrowser(id)` 和 `menu.open…`。菜单以宿主控制台客户区坐标 `{x,y}` 定位。位置为屏幕物理像素，客户区尺寸为 96 DPI 逻辑像素。窗口不可用时请求会失败。接口签名见 [SDK 类型声明](https://audcore.utae.cn/sdk/1.5.0/audcore.d.ts)。

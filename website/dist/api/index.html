@@ -10,7 +10,7 @@
 <p class="subtle">开关选中表示通道未静音。声核中的修改会同步到这里。浏览器询问本地网络访问权限时，请允许；断开或关闭页面会取消本次订阅。</p></section>
 <section id="start" class="api-section"><h2>开始使用</h2><p>公开接口是本机 JSON WebSocket，协议版本为 v1。主实例默认地址为 <code>ws://127.0.0.1:38533/api/v1</code>；多开实例请复制各自设置中显示的地址。服务仅供运行声核的本机使用。</p><p>直接从官网引入固定版本 SDK：</p>
 <pre><code>import { AudcoreClient } from
-  'https://audcore.utae.cn/sdk/1.4.0/audcore.mjs';
+  'https://audcore.utae.cn/sdk/1.5.0/audcore.mjs';
 
 const audcore = new AudcoreClient({ appName: '我的控制面板' });
 audcore.on('authorization-pending', () =&gt; {
@@ -40,10 +40,10 @@ await audcore.updateChannel(channels[0].id, { mute: false });</code></pre>
 <tr><td>GET / PATCH</td><td>/solo</td><td>临时独奏、清除独奏与独奏保护</td></tr><tr><td>GET</td><td>/recording</td><td>录音设置与已有录音状态快照</td></tr><tr><td>GET / PATCH</td><td>/recording/settings</td><td>录音目录与格式</td></tr><tr><td>GET / PATCH</td><td>/recording/channels/{index}</td><td>读取状态，使用 active 开始或停止录音；index 为原生通道编号</td></tr></tbody></table></div><p>从 v0.0.4453 起，效果器列表和详情的查询与订阅会返回 <code>missing_reason</code>。例如，<code>restore_state</code> 表示保存的设置未能恢复。手动离线或恢复成功时该字段为 <code>null</code>。</p>
 <p>参数实际值 <code>plain</code> 和显示文字 <code>display</code> 由插件提供；不保证每个参数都有。写入使用归一化值，离散参数按插件步数取整，响应返回实际接受的值。只读参数不可写，离线或未加载效果器不能读取参数。</p></section>
 <section class="api-section" id="single-control"><h2>单次跳过联动</h2>
-<p>使用 SDK 1.4.0 的 <code>client.channel.setGain(id, -6, { skipLink: true })</code> 单独调节通道音量。静音、独奏、通道录音、效果链旁通和单效果器旁通也接受相同选项。直接发送 PATCH 时在请求体中传 <code>skip_link: true</code>。省略时沿用原有联动。</p>
+<p>使用 SDK 1.5.0 的 <code>client.channel.setGain(id, -6, { skipLink: true })</code> 单独调节通道音量。静音、独奏、通道录音、效果链旁通和单效果器旁通也接受相同选项。直接发送 PATCH 时在请求体中传 <code>skip_link: true</code>。省略时沿用原有联动。</p>
 <p>使用 <code>client.effect.getParameters(effectId)</code> 读取列表，或用 <code>client.effect.getParameter(effectId, parameterId)</code> 读取单项。参数 ID 为数字，字段与皮肤一致。原有 <code>client.getParameters(effectId)</code> 保留字符串 ID 和原字段。</p></section>
 <section id="pan" class="api-section"><h2>通道声向</h2>
-<p>声核 v0.0.4506 起支持以下完整操作。使用 SDK 1.4.0 读取通道或调用 <code>getPan(id)</code> 可得到当前角度 <code>pan</code> 和转速 <code>pan_rotation</code>。角度范围为 −180° 至 180°。转速可选 ±1、±2、±4、±8、±16 秒，负数反向，0 停在当前角度。旋转跟随全局播放和暂停。</p>
+<p>声核 v0.0.4506 起支持以下完整操作。使用 SDK 1.5.0 读取通道或调用 <code>getPan(id)</code> 可得到当前角度 <code>pan</code> 和转速 <code>pan_rotation</code>。角度范围为 −180° 至 180°。转速可选 ±1、±2、±4、±8、±16 秒，负数反向，0 停在当前角度。旋转跟随全局播放和暂停。</p>
 <pre><code>const id = channels[0].id;
 await audcore.setPan(id, 45);                   // 固定到 45°
 await audcore.setPanRotation(id, -4);           // 从当前位置反向旋转
@@ -71,7 +71,7 @@ await audcore.disconnect();</code></pre>
 <p>连接断开自动取消全部订阅；SDK 默认自动重连并重新订阅，每次重新接收快照。撤销授权或拒绝连接后停止重连。服务端通过 WebSocket 心跳识别失联连接，最长约 45 秒清理；正常关闭立即清理。每连接最多 32 个订阅，消息上限 64 KiB，每秒最多 120 条请求；过慢的接收端会断开并通过重连恢复快照。</p></section>
 <section id="commands" class="api-section"><h2>与皮肤共用的控制命令</h2>
 <p>新增命令已在声核 v0.0.4512 测试版验证。使用较早版本时，请在收到 404 后停用对应功能。仅更新 SDK 不会为旧版声核添加宿主命令。</p>
-<p>SDK 1.4.0 使用和皮肤相同的控制分组。独立面板使用字符串通道和效果器 ID。可订阅 <code>/transport</code> 和 <code>/history</code>，也可在 <code>/meters</code> 订阅中启用 <code>loudness</code>。</p>
+<p>SDK 1.5.0 使用和皮肤相同的控制分组。独立面板使用字符串通道和效果器 ID。可订阅 <code>/transport</code> 和 <code>/history</code>，也可在 <code>/meters</code> 订阅中启用 <code>loudness</code>。</p>
 <pre><code>const group = await client.linking.getGroup(id)
 await client.linking.setGroup(id, "A1", { gain: true })
 await client.channel.setGain(id, -6, { skipLink: true })
@@ -83,6 +83,6 @@ const settings = await client.recording.getSettings()</code></pre>
 <p>还支持批量控制、发送、效果器复制、工程存储、播放暂停、撤销重做、设备切换、测试音、扫描和重启。<code>accepted: true</code> 表示宿主已受理，实际变化请查看订阅。受限远程连接无法调用。完整参数见
 <a href="/api/commands.md">共同控制接口与示例</a>
 和下方 SDK 类型声明。</p></section>
-<section id="sdk" class="api-section"><h2>SDK 与版本</h2><p>JavaScript SDK 当前版本为 <strong>1.4.0</strong>，独立于声核客户端版本和 API 协议版本。无运行依赖，可在浏览器直接使用，附带 TypeScript 类型声明。</p><p>使用时必须固定完整版本号。已发布版本的内容保持不变，修复或新增功能发布新版本，不提供自动切换版本的 latest 入口。</p><div class="toc"><a href="/sdk/1.4.0/audcore.mjs" download>下载 JavaScript SDK 1.4.0</a><a href="/sdk/1.4.0/audcore.d.ts" download>下载 TypeScript 声明</a><a href="/api/demo.mjs">查看演示源码</a></div><p>SDK 提供 <code>getDevices()</code>、<code>getChannels()</code>、<code>updateChannel()</code>、<code>getEffects()</code>、<code>getParameters()</code>、<code>setParameter()</code> 和 <code>subscribe()</code>；也可用 <code>request(method, path, body)</code> 访问协议资源。</p><p>使用本机脚本时传入 WebSocket 实现和自己的凭证存储适配器。网页可使用 <code>on('state', callback)</code>、<code>on('authorization-pending', callback)</code> 和 <code>on('error', callback)</code> 显示状态；<code>forgetAuthorization()</code> 清除本网页保存的凭证并断开，彻底撤销应用授权应在声核设置中操作。</p></section>
+<section id="sdk" class="api-section"><h2>SDK 与版本</h2><p>JavaScript SDK 当前版本为 <strong>1.5.0</strong>，独立于声核客户端版本和 API 协议版本。无运行依赖，可在浏览器直接使用，附带 TypeScript 类型声明。</p><p>使用时必须固定完整版本号。已发布版本的内容保持不变，修复或新增功能发布新版本，不提供自动切换版本的 latest 入口。</p><div class="toc"><a href="/sdk/1.5.0/audcore.mjs" download>下载 JavaScript SDK 1.5.0</a><a href="/sdk/1.5.0/audcore.d.ts" download>下载 TypeScript 声明</a><a href="/api/demo.mjs">查看演示源码</a></div><p>SDK 提供 <code>getDevices()</code>、<code>getChannels()</code>、<code>updateChannel()</code>、<code>getEffects()</code>、<code>getParameters()</code>、<code>setParameter()</code> 和 <code>subscribe()</code>；也可用 <code>request(method, path, body)</code> 访问协议资源。</p><p>使用本机脚本时传入 WebSocket 实现和自己的凭证存储适配器。网页可使用 <code>on('state', callback)</code>、<code>on('authorization-pending', callback)</code> 和 <code>on('error', callback)</code> 显示状态；<code>forgetAuthorization()</code> 清除本网页保存的凭证并断开，彻底撤销应用授权应在声核设置中操作。</p></section>
 </div></main><footer class="site-footer wrap"><p>声核 · Audcore</p><nav><a href="/guide/">指北</a><a href="/api/">本地 API</a><a href="https://github.com/audcore/audcore-document/issues">问题反馈</a></nav><small>© 2026 声核</small></footer><script type="module" src="/api/demo.mjs"></script></body></html>
 

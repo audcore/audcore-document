@@ -94,7 +94,7 @@ const showMeters = await local.get("showMeters");
 
 ### 共同控制接口
 
-网页皮肤用 `window.audcore`，独立面板用已连接的 SDK 1.4.0 `client`。下面统一写成 `api`。原生皮肤通过现有 C ABI 发送同名 `method` 和对象 `params`。调用前请确认宿主支持对应方法，旧版宿主可能返回不支持或 404。
+网页皮肤用 `window.audcore`，独立面板用已连接的 SDK 1.5.0 `client`。下面统一写成 `api`。原生皮肤通过现有 C ABI 发送同名 `method` 和对象 `params`。调用前请确认宿主支持对应方法，旧版宿主可能返回不支持或 404。
 
 | 场景 | 方法或参数 | 约定 |
 | --- | --- | --- |
@@ -145,6 +145,25 @@ if (entries.length) await api.effect.add(id, entries[0], expectedChannel)
 ```
 
 每行是独立请求。原生调用无参数时使用空对象，测试音传 on 和 hz，扫描传 full。设备与工程状态由宿主订阅更新，不要轮询。
+
+### MIDI 输入与定向释放
+
+- 用 `channel.getMidiInputs(id)` 读取当前通道。返回 `devices`、`midiInput`、`open` 和 `sends`。每台设备包含 `id`、`name`、`stable`。优先保存 stable 为 true 的设备 ID。旧驱动只能按唯一名称匹配时 stable 为 false，无法区分的同名端口不列入可选项。设备离线仍保留原绑定。
+- 用 `channel.setMidiInput(id, deviceId, channel = null)` 绑定设备。channel 传 1 到 16，null 接收全部声道。绑定会替换音频输入，传 null 作为 deviceId 只解除 MIDI 绑定。返回宿主应用后的 `{midiInput, open}`。midiInput 为 `{device, channel?}` 或 null，open 说明音频运行且端口已打开。普通通道快照中的字段名为 `midi_input`。
+- sends 只列出发往其他通道的发送。每条包含 `{index, sendId, target, enabled, expected}`。sendId 对应工程发送的 id，调整顺序或开关后保持不变。用当前 index 和 expected 调用 `channel.setSendEnabled(id, index, enabled, expected)`。身份失配时重新读取，不能沿用旧序号重试。
+- 用 `channel.releaseMidi(id, deviceId, target, sendId)` 释放指定来源在该目标上的音符与延音。释放源通道自身时传 `target = id`，省略 sendId。返回 `{queued:true}` 表示已交给音频端。设备、发送或目标不匹配时调用失败。多个来源共享目标时，宿主分别管理延音，相同音高等最后一个来源释放才停。
+- 皮肤用数字通道 ID，可在最后一个位置传 expectedChannel，设备变化见 `state.midiDevices.inputs`。独立面板用字符串通道 ID，可读取或订阅 `/midi/inputs`。原始命令参数按上述同名字段传入。旧宿主不支持时请提示更新。
+
+```js
+// source、deviceId 和 target 均来自用户选择，不能把设备名当作 ID。
+const result = await api.channel.setMidiInput(source, deviceId, 2)
+const state = await api.channel.getMidiInputs(source)
+const route = state.sends.find(item => item.target === target)
+if (result.open && state.midiInput?.device === deviceId && route) {
+  await api.channel.releaseMidi(source, deviceId, target, route.sendId)
+}
+```
+
 
 ### 播放、工程和历史
 
