@@ -36,6 +36,8 @@ const settings = await api.recording.getSettings()
 ### MIDI 输入与定向释放
 
 - 用 `channel.getMidiInputs(id)` 读取当前通道。返回 `devices`、`midiInput`、`open` 和 `sends`。每台设备包含 `id`、`name`、`stable`。优先保存 stable 为 true 的设备 ID。旧驱动只能按唯一名称匹配时 stable 为 false，无法区分的同名端口不列入可选项。设备离线仍保留原绑定。
+- 插件输出和设备共用列表。插件端口额外返回 `kind: "plugin"`、`effectUuid`（工程内效果器 UUID）、`bus`（从 0 开始的事件总线编号）。使用返回的 `id` 绑定，不按名称匹配。全局列表包含全部端口，`getMidiInputs(id)` 排除目标自身和会引起反馈的端口。
+- 例如 `const port = (await api.channel.getMidiInputs(target)).devices.find(d => d.kind === "plugin" && d.effectUuid === uuid && d.bus === 0)`。找到后调用 `await api.channel.setMidiInput(target, port.id, 4)`，只接收该端口的第 4 声道。原通道及其普通发送继续传递原始 MIDI，隔离进程也支持此用法。
 - 用 `channel.setMidiInput(id, deviceId, channel = null)` 绑定设备。channel 传 1 到 16，null 接收全部声道。绑定会替换音频输入，传 null 作为 deviceId 只解除 MIDI 绑定。返回宿主应用后的 `{midiInput, open}`。midiInput 为 `{device, channel?}` 或 null，open 说明音频运行且端口已打开。普通通道快照中的字段名为 `midi_input`。
 - sends 只列出发往其他通道的发送。每条包含 `{index, sendId, target, enabled, expected}`。sendId 对应工程发送的 id，调整顺序或开关后保持不变。用当前 index 和 expected 调用 `channel.setSendEnabled(id, index, enabled, expected)`。身份失配时重新读取，不能沿用旧序号重试。
 - 用 `channel.releaseMidi(id, deviceId, target, sendId)` 释放指定来源在该目标上的音符与延音。释放源通道自身时传 `target = id`，省略 sendId。返回 `{queued:true}` 表示已交给音频端。设备、发送或目标不匹配时调用失败。多个来源共享目标时，宿主分别管理延音，相同音高等最后一个来源释放才停。

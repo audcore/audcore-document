@@ -1,7 +1,7 @@
 export declare const SDK_VERSION: '1.5.0';
 export type PanRotation = -16|-8|-4|-2|-1|0|1|2|4|8|16;
 export interface PanState { pan:number; pan_rotation:PanRotation }
-export interface MidiDevice { id:string; name:string; stable:boolean }
+export interface MidiDevice { id:string; name:string; stable:boolean; kind?:"plugin"; effectUuid?:string; bus?:number }
 export interface MidiBinding { device:string; channel?:number }
 export interface MidiState { midiInput:MidiBinding|null; open:boolean }
 export interface MidiInputs extends MidiState { devices:MidiDevice[]; sends:{index:number;sendId:string;target:string;enabled:boolean;expected:unknown}[] }
